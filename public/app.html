@@ -3839,7 +3839,7 @@
       { done: !!(g.connected), label: 'Connect Gmail to sync and send replies', action: 'admin', btn: 'Admin' },
       { done: !!(gc.connected), label: 'Connect Google Calendar so bookings sync', action: 'calendar', btn: 'Calendar' },
       { done: !!(s.reviewLink && /^https?:\/\//i.test(s.reviewLink)), label: 'Add your Google review link', action: 'settings', btn: 'Settings' },
-      { done: !!(s.linksShared || (state.leads || []).some(function (l) { return l.source === 'Website form' || l.source === 'Website booking'; })), label: 'Share your enquiry form and booking link', action: 'share', btn: 'Leads' },
+      { done: !!s.linksShared, label: 'Share your enquiry form and booking link', action: 'share', btn: 'Leads' },
       { done: (Number(ch.pushDevices) || 0) > 0, label: 'Add a phone for push alerts (bell -> Enable phone push)', action: 'bell', btn: 'Bell' }
     ];
     var done = items.filter(function (x) { return x.done; }).length;

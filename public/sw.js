@@ -1,5 +1,5 @@
 /* LilanHQ service worker: offline shell cache + Web Push notifications. */
-var CACHE = 'lilanhq-v1';
+var CACHE = 'lilanhq-v2';
 var CORE = ['/app', '/login', '/enquiry', '/book', '/logo.svg', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -54,6 +54,9 @@ self.addEventListener('fetch', function (e) {
   var url = new URL(e.request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.indexOf('/api/') === 0) return;
+  // Never intercept range requests or large media/documents (video seeking + cache size).
+  if (e.request.headers.get('range')) return;
+  if (/\.(mp4|webm|pdf)$/i.test(url.pathname)) return;
   e.respondWith(
     fetch(e.request).then(function (res) {
       if (res && res.ok && res.type === 'basic') {

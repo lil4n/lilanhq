@@ -126,6 +126,9 @@ tests/api.test.mjs        Review + shared tests
 tests/modules.test.mjs    Unit + API tests for the other modules
 package.json              npm start / npm test (no dependencies)
 Dockerfile, render.yaml, .env.example, deploy.md   Hosting prep
+sales/pilot-outreach.md   Cold email, WhatsApp/DM and phone scripts, objection answers, where to find local trades
+sales/pilot-onboarding.md Client go-live checklist for the operator (setup call, connections, testing, follow-up)
+sales/demo-script.md      5-minute live demo script (what to click, what to say, what not to promise)
 start.cmd                 Windows launcher
 ```
 

@@ -2187,3 +2187,30 @@ test('Document OCR route: validates image uploads and reads text from a photo on
     }
   });
 });
+
+test('Hosted first-run guard: proxied /api and /app stay closed until setup, demo still works', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'front-desk-guard-'));
+  const prev = process.env.SETUP_TOKEN;
+  delete process.env.SETUP_TOKEN;
+  const { server } = createApp({ dataDir });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const proxy = { 'x-forwarded-for': '203.0.113.9', 'x-forwarded-proto': 'https' };
+  try {
+    const st = await fetch(base + '/api/state', { headers: proxy });
+    assert.equal(st.status, 401, 'workspace API closed before setup on proxied hosts');
+    const appRes = await fetch(base + '/app', { headers: proxy, redirect: 'manual' });
+    assert.equal(appRes.status, 302);
+    assert.equal(appRes.headers.get('location'), '/login');
+    const demo = await fetch(base + '/api/state', { headers: Object.assign({ 'x-lhq-demo': '1' }, proxy) });
+    assert.equal(demo.status, 200, 'public demo still works');
+    const demoData = await demo.json();
+    assert.equal(demoData.settings.businessName, 'Riverstone Plumbing & Heating');
+    const local = await fetch(base + '/api/state');
+    assert.equal(local.status, 200, 'direct local requests keep working without setup');
+  } finally {
+    await new Promise((r) => server.close(r));
+    if (prev !== undefined) process.env.SETUP_TOKEN = prev;
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});

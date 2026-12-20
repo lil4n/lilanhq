@@ -4,6 +4,11 @@ LilanHQ is an all-in-one AI front desk for local trades and service businesses: 
 
 **One promise everywhere:** LilanHQ drafts replies in seconds — even at 2am — ready for the owner to approve in the morning. Nothing goes out without the owner's click.
 
+## Live instances
+
+- **Hosted landing + demo (Render, free instance):** https://lilanhq.onrender.com — the public landing, 45-second demo video and `/demo` work without login; `/app` is protected by the owner login (`lilanlibert2012@gmail.com`). Free Render instances sleep when idle (first request can take ~50 s) and have an ephemeral filesystem, so the workspace resets on restart/redeploy — the hosted first-run guard keeps `/app` and the API closed behind `SETUP_TOKEN` until the owner signs in or sets up again.
+- **Public HTTPS link from this PC (Cloudflare quick tunnel):** `cloudflared tunnel --url http://127.0.0.1:8899` — `C:\Users\lilan\.t3\tools\lhq\ensure.ps1` keeps the server and tunnel alive (logon shortcut + 10-minute scheduled task) and writes the current URL to `C:\Users\lilan\.t3\tools\lhq\url.txt`.
+
 ## Run
 
 ```
@@ -65,7 +70,7 @@ Environment variables (all optional):
 ## Security
 
 - Owner login with HttpOnly, SameSite=Lax, HMAC-signed session cookies (30 days, versioned per user so logout / password change invalidates old cookies). `/app` redirects to `/login` and every `/api/*` route except the public ones (health, auth, public-info, intake, book, book/ics, webhooks) returns 401 without a session.
-- First-run `/api/auth/setup` requires `SETUP_TOKEN` whenever the server is not on loopback (auto-generated and printed in the log if unset).
+- First-run `/api/auth/setup` requires `SETUP_TOKEN` whenever the server is not on loopback (auto-generated and printed in the log if unset). While a setup token is required and no owner account exists yet, `/app` redirects to `/login` and the workspace API returns 401 (`/demo` still works in its isolated store).
 - Role enforcement server-side (`ownerOnly`, `adminOnly`); cross-origin non-GET API calls are rejected by an Origin check.
 - Rate limits keyed by client (proxy headers trusted on loopback / `TRUST_PROXY`): website enquiries, bookings, login attempts, webhooks.
 - Webhooks verify signatures: WhatsApp Cloud API and Meta (Instagram / Facebook) require `X-Hub-Signature-256` HMAC with the saved App Secret.

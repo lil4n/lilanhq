@@ -1633,6 +1633,10 @@ function createApp(opts) {
     const publicRoutes = new Set(['health', 'auth/status', 'auth/setup', 'auth/login', 'public-info', 'intake', 'book/slots', 'book', 'webhooks/whatsapp', 'webhooks/meta']);
     const isPublicRoute = publicRoutes.has(route) || route.indexOf('book/ics/') === 0;
     const me = currentAuth(req);
+    const ctx = storeCtx.getStore();
+    const isDemoCtx = Boolean(ctx && ctx.demo);
+    // Hosted / proxied instances must finish first-run setup (owner account + setup token) before the workspace API opens.
+    if (!isDemoCtx && !authState.email && setupTokenRequired(req) && !isPublicRoute) return json(res, 401, { error: 'Complete first-run setup first.', setupRequired: true });
     if (authState.email && !isPublicRoute && !me.authed) return json(res, 401, { error: 'Please sign in.' });
     if (authState.email && me.authed) {
       const ownerOnly = route === 'staff' || route.indexOf('staff/') === 0 || route === 'backup' || route.indexOf('backup/') === 0;
@@ -2340,7 +2344,7 @@ function createApp(opts) {
         if (isDemo) {
           const sid = String(parseCookies(req).lhq_demo_sid || '');
           const dStore = demoStoreFor(sid);
-          return await storeCtx.run({ store: dStore }, () => handleApi(req, res, url));
+          return await storeCtx.run({ store: dStore, demo: true }, () => handleApi(req, res, url));
         }
         return await handleApi(req, res, url);
       }
@@ -2363,6 +2367,11 @@ function createApp(opts) {
       }
       if (url.pathname === '/app' || url.pathname === '/app/') {
         const a = store.getAuth();
+        if (!a.email && setupTokenRequired(req)) {
+          res.writeHead(302, { location: '/login', 'cache-control': 'no-store' });
+          res.end();
+          return;
+        }
         if (a.email && !currentAuth(req).authed) {
           res.writeHead(302, { location: '/login', 'cache-control': 'no-store' });
           res.end();

@@ -45,6 +45,8 @@ Put Caddy or nginx in front for HTTPS, or run `docker build -t lilanhq . && dock
 
 A free Render web service is deployed from `https://github.com/lil4n/lilanhq` at **https://lilanhq.onrender.com** (Docker runtime, Free plan, env `SETUP_TOKEN` set in the Render dashboard). The free plan has no persistent disk, so the workspace resets when the instance sleeps or redeploys — use the Starter plan with a 1 GB disk (as in `render.yaml`) for a real client. The hosted first-run guard keeps `/app` and the API closed until the owner signs in or runs first-run setup with the setup token.
 
+Public-repository services on Render do not receive push webhooks: after `git push`, open the service → **Manual Deploy → Deploy latest commit** (or add a Render deploy hook). After a redeploy on the free plan the store is fresh again: create the owner login with the setup token, then apply the trade preset (first-run wizard or `POST /api/settings/preset`).
+
 ## After deploying — checklist
 
 - [ ] Create the owner login at `/login` first (otherwise anyone with the link sees the dashboard). Keep `SETUP_TOKEN` set before the first visit.

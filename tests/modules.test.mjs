@@ -1980,6 +1980,17 @@ test('Setup wizard flag, trade presets, catalogue replace and public demo isolat
     assert.equal(demo.settings.businessName, 'Riverstone Plumbing & Heating');
     assert.ok(demo.reviews.some((r) => r.author === 'Rachel Byrne'));
     assert.equal(demo.settings.onboardingDone, true);
+    // The demo matches the 45-second tour: quotes (one follow-up due, one accepted), bookings, a document, activity and a notification.
+    assert.equal(demo.quotes.length, 2, 'demo has sample quotes');
+    const dueQuote = demo.quotes.find((q) => q.status === 'sent');
+    assert.ok(dueQuote && dueQuote.followUpAt && dueQuote.followUpAt <= Date.now(), 'sent demo quote has a follow-up due');
+    assert.ok(demo.quotes.some((q) => q.status === 'accepted' && q.total === 240), 'accepted demo quote uses plumber catalogue prices');
+    assert.equal(demo.documents.length, 1, 'demo has a sample document');
+    assert.equal(demo.documents[0].extracted.vendor, 'Trade Supplies Ltd');
+    const booked = demo.leads.filter((l) => l.booking && l.booking.start > Date.now());
+    assert.equal(booked.length, 2, 'demo has two upcoming bookings for the calendar');
+    assert.ok(demo.activity.length >= 2, 'demo has activity history');
+    assert.ok(demo.notifications.length >= 1, 'demo has a notification');
     const demoPost = await fetch(base + '/api/reviews', { method: 'POST', headers: { 'content-type': 'application/json', 'x-lhq-demo': '1' }, body: JSON.stringify({ author: 'Demo Only', rating: 5, text: 'This should stay in the demo store.' }) });
     assert.equal(demoPost.status, 201);
     const real = (await getJson(base, '/api/state')).data;

@@ -42,6 +42,17 @@ const PLUMBER = {
       { name: 'Tom Reid', contact: '0871234567', source: 'Website form', message: 'Chipped radiator valve this morning - is there any chance of being seen today?', status: 'new' },
       { name: 'James Cooper', contact: 'james.cooper@example.com', source: 'Instagram DM', message: 'How much do you charge for a boiler service? Just getting a few prices first.', status: 'new' },
       { name: 'Priya Shah', contact: 'priya.shah@example.com', source: 'Email', message: 'We are thinking about a new heating system later this year - just looking for some general info for now.', status: 'new' }
+    ],
+    bookings: [
+      { name: 'Orla Murphy', contact: '087 555 0140', service: 'Boiler service', price: 90, dayOffset: 1, hour: 9, minute: 0 },
+      { name: 'Declan Walsh', contact: '087 555 0155', service: 'Leak repair (from)', price: 120, dayOffset: 2, hour: 11, minute: 0 }
+    ],
+    quotes: [
+      { customerName: 'Aoife Byrne', customerEmail: 'aoife.byrne@example.com', notes: 'Call-out and full boiler service. Valid for 14 days.', items: [{ name: 'Call-out & diagnosis', qty: 1 }, { name: 'Boiler service', qty: 1 }], status: 'sent', daysAgo: 2, followUpDue: true },
+      { customerName: 'David Byrne', customerEmail: 'david.byrne@example.com', notes: 'New radiator supplied and fitted in the spare room.', items: [{ name: 'Radiator install (from)', qty: 1 }], status: 'accepted', daysAgo: 5 }
+    ],
+    documents: [
+      { vendor: 'Trade Supplies Ltd', ref: 'INV-4821', net: 180, vat: 41.4, total: 221.4, currency: 'EUR', rawText: 'Trade Supplies Ltd\nInvoice No: INV-4821\nBoiler parts and fittings €180.00\nVAT (23%): €41.40\nTotal: €221.40' }
     ]
   }
 };

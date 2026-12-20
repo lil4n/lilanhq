@@ -1705,7 +1705,7 @@ function createApp(opts) {
       if (store.getAuth().email) return json(res, 409, { error: 'An account already exists. Please sign in.' });
       const updated = store.updateAuth({ email, name: name || email.split('@')[0], salt: pw.salt, hash: pw.hash, sessionSecret: crypto.randomBytes(32).toString('hex'), sessionVersion: 1, createdAt: Date.now() });
       setSessionCookie(res, updated, req);
-      return json(res, 200, { ok: true, auth: currentAuth(req) });
+      return json(res, 200, { ok: true, auth: { hasAccount: true, authed: true, email: updated.email, name: updated.name, role: 'owner', id: 'owner' } });
     }
     if (method === 'POST' && route === 'auth/login') {
       const a = store.getAuth();
@@ -1725,7 +1725,7 @@ function createApp(opts) {
         return json(res, 401, { error: 'Wrong email or password.' });
       }
       setSessionCookie(res, user, req);
-      return json(res, 200, { ok: true, auth: currentAuth(req) });
+      return json(res, 200, { ok: true, auth: { hasAccount: true, authed: true, email: user.email, name: user.name, role: user.role || 'owner', id: user.id || 'owner' } });
     }
     if (method === 'POST' && route === 'auth/logout') {
       const me = currentAuth(req);
@@ -2416,7 +2416,7 @@ function createApp(opts) {
         res.setHeader('set-cookie', 'lhq_demo_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=1800');
         resetDemoStore(demoStoreFor(sid));
       }
-      if (url.pathname === '/app.html') {
+      if (url.pathname.toLowerCase() === '/app.html') {
         res.writeHead(302, { location: '/app', 'cache-control': 'no-store' });
         res.end();
         return;

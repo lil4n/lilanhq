@@ -497,11 +497,52 @@ function createStore(dataDir) {
       state.reviews = (s.reviews || []).map((r, i) => ({ id: newId('r'), author: r.author, rating: r.rating, text: r.text, source: 'Google', createdAt: now - (i + 1) * 7200000, status: 'pending', draft: '', draftSource: '', draftNote: '' }));
       state.emails = (s.emails || []).map((e, i) => ({ id: newId('e'), fromName: e.fromName, fromEmail: e.fromEmail, subject: e.subject, body: e.body, receivedAt: now - (i + 1) * 3600000, category: '', status: 'pending', draft: '', draftSource: '', draftNote: '', source: 'Sample' }));
       state.leads = (s.leads || []).map((l, i) => ({ id: newId('l'), name: l.name, contact: l.contact, source: l.source || 'Website form', message: l.message, createdAt: now - (i + 1) * 3600000, status: l.status || 'new', temperature: '', draft: '', draftSource: '', draftNote: '', contactedAt: null, followUpDraft: '', followUpSource: '', followUpNote: '', followUpSent: false, followUpSentAt: null }));
-      state.quotes = [];
-      state.quoteSeq = {};
-      state.documents = [];
+      // Booked sample appointments (tomorrow / in 2 days) so the Calendar and Today match the demo video.
+      for (const b of (Array.isArray(s.bookings) ? s.bookings : [])) {
+        const d = new Date(now);
+        d.setDate(d.getDate() + (Number(b.dayOffset) || 1));
+        d.setHours(Number(b.hour) || 9, Number(b.minute) || 0, 0, 0);
+        const start = d.getTime();
+        const end = start + 60 * 60000;
+        const label = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+        const booking = { start, end, service: b.service, price: b.price != null ? b.price : null, uid: crypto.randomUUID(), label };
+        state.leads.push({ id: newId('l'), name: b.name, contact: b.contact, source: 'Website booking', message: 'Booked ' + b.service + ' for ' + label, createdAt: now - 2 * 3600000, status: 'booked', temperature: 'hot', draft: '', draftSource: '', draftNote: '', contactedAt: now - 3600000, followUpDraft: '', followUpSource: '', followUpNote: '', followUpSent: false, followUpSentAt: null, booking, bookedAt: now - 3600000 });
+      }
+      // Sample quotes (one sent with a follow-up due, one accepted).
+      state.quotes = (Array.isArray(s.quotes) ? s.quotes : []).map((q, i) => {
+        const created = now - (Number(q.daysAgo) || (i + 1)) * DAY;
+        const validUntil = created + 14 * DAY;
+        const items = (q.items || []).map((it) => {
+          const cat = state.catalogue.find((c) => c.name === it.name) || {};
+          const price = Number(it.price) || Number(cat.price) || 0;
+          const qty = Number(it.qty) || 1;
+          return { name: it.name, price, qty, lineTotal: Math.round(price * qty * 100) / 100 };
+        });
+        const total = Math.round(items.reduce((sum, it) => sum + it.lineTotal, 0) * 100) / 100;
+        const ref = 'Q-' + new Date(created).getFullYear() + '-' + String(i + 1).padStart(4, '0');
+        const quote = { id: newId('q'), ref, customerName: q.customerName, customerEmail: q.customerEmail, notes: q.notes || '', items, total, createdAt: created, validUntil, status: q.status || 'sent', sentAt: (q.status === 'sent' || q.status === 'accepted') ? created + 3600000 : null };
+        if (quote.status === 'sent') { quote.followUpAt = q.followUpDue ? now - 3600000 : created + 2 * DAY; quote.followUpSentAt = null; }
+        if (quote.status === 'accepted') { quote.decidedAt = created + 2 * DAY; quote.followUpAt = null; }
+        return quote;
+      });
+      state.quoteSeq = deriveQuoteSeq(state.quotes);
+      // Sample extracted document.
+      state.documents = (Array.isArray(s.documents) ? s.documents : []).map((d, i) => ({
+        id: newId('d'), title: 'Invoice ' + d.ref + ' - ' + d.vendor, rawText: d.rawText || '',
+        extracted: { docType: 'Invoice', vendor: d.vendor, ref: d.ref, date: d.date || isoDay(new Date(now - 3 * DAY)), net: d.net, vat: d.vat, total: d.total, currency: d.currency || 'EUR' },
+        source: 'template', note: 'Smart template (no AI key needed)', createdAt: now - (i + 1) * 6 * 3600000
+      }));
+      // A little history and one notification so the workspace looks lived-in.
       state.activity = [];
       state.notifications = [];
+      const acc = state.quotes.find((q) => q.status === 'accepted');
+      if (state.documents[0]) state.activity.push({ id: newId('a'), at: now - 4 * 3600000, module: 'documents', type: 'doc_saved', itemId: state.documents[0].id, who: state.documents[0].extracted.vendor, label: state.documents[0].extracted.docType });
+      if (acc) {
+        state.activity.push({ id: newId('a'), at: now - 3 * 3600000, module: 'quotes', type: 'quote_sent', itemId: acc.id, who: acc.customerName, label: acc.ref });
+        state.activity.push({ id: newId('a'), at: now - 2 * 3600000, module: 'quotes', type: 'quote_accepted', itemId: acc.id, who: acc.customerName, label: acc.ref });
+        state.notifications.push({ id: newId('n'), at: now - 2 * 3600000, read: false, module: 'quotes', type: 'quote_accepted', itemId: acc.id, title: 'Quote ' + acc.ref + ' accepted', body: acc.customerName + ' accepted the quote.' });
+      }
+      state.activity.sort((a, b) => b.at - a.at);
     }
     save();
     return state;

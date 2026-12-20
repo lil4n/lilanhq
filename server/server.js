@@ -1640,7 +1640,7 @@ function createApp(opts) {
     if (authState.email && !isPublicRoute && !me.authed) return json(res, 401, { error: 'Please sign in.' });
     if (authState.email && me.authed) {
       const ownerOnly = route === 'staff' || route.indexOf('staff/') === 0 || route === 'backup' || route.indexOf('backup/') === 0;
-      const adminOnly = ownerOnly || (method === 'PUT' && route === 'settings') || (method === 'PUT' && route === 'catalogue') || (method === 'POST' && route === 'settings/preset') || route.indexOf('gmail/') === 0 || route.indexOf('connect/') === 0 || route.indexOf('sms/') === 0 || route.indexOf('whatsapp/') === 0 || route.indexOf('webhook/') === 0 || route === 'gcal/sync' || route === 'gcal/disconnect' || route === 'gbp/sync' || route === 'gbp/disconnect';
+      const adminOnly = ownerOnly || (method === 'PUT' && route === 'settings') || (method === 'PUT' && route === 'catalogue') || (method === 'POST' && route === 'settings/preset') || route === 'workspace/import' || route.indexOf('gmail/') === 0 || route.indexOf('connect/') === 0 || route.indexOf('sms/') === 0 || route.indexOf('whatsapp/') === 0 || route.indexOf('webhook/') === 0 || route === 'gcal/sync' || route === 'gcal/disconnect' || route === 'gbp/sync' || route === 'gbp/disconnect';
       if (ownerOnly && me.role !== 'owner') return json(res, 403, { error: 'Only the owner can do that.' });
       if (adminOnly && me.role === 'staff') return json(res, 403, { error: 'Your role cannot change settings or integrations.' });
     }
@@ -2324,6 +2324,16 @@ function createApp(opts) {
     }
     if (method === 'POST' && route === 'workspace/clear') {
       store.clearWorkspace();
+      return json(res, 200, { state: statePayload() });
+    }
+    if (method === 'POST' && route === 'workspace/import') {
+      const body = await readBody(req, 4 * 1024 * 1024);
+      try {
+        store.importWorkspace(body.data !== undefined ? body.data : body);
+      } catch (err) {
+        return json(res, err.status || 400, { error: err.message || 'Could not import that workspace file.' });
+      }
+      ensureDrafts();
       return json(res, 200, { state: statePayload() });
     }
     return json(res, 404, { error: 'Unknown API route.' });

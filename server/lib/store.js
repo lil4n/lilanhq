@@ -504,6 +504,34 @@ function createStore(dataDir) {
     return state;
   }
 
+  function importWorkspace(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw Object.assign(new Error('That file is not a LilanHQ workspace export.'), { status: 400 });
+    const collections = ['reviews', 'emails', 'leads', 'quotes', 'documents', 'activity', 'notifications'];
+    for (const k of collections) {
+      if (data[k] !== undefined && !Array.isArray(data[k])) throw Object.assign(new Error('Invalid workspace file (' + k + ' must be a list).'), { status: 400 });
+      if (Array.isArray(data[k]) && data[k].length > 5000) throw Object.assign(new Error('Workspace file is too large.'), { status: 413 });
+    }
+    const settings = Object.assign({}, state.settings);
+    if (data.settings && typeof data.settings === 'object' && !Array.isArray(data.settings)) {
+      const allowed = ['businessName', 'phone', 'businessEmail', 'address', 'tone', 'signature', 'rules', 'currency', 'quoteValidDays', 'followUpDays', 'gmailLeads', 'gmailAutoSync', 'accent', 'bookingStart', 'bookingEnd', 'bookingSlotMinutes', 'bookingLeadHours', 'bookingDays', 'instagram', 'facebookPage', 'reviewLink', 'onboardingDone'];
+      for (const k of allowed) if (data.settings[k] !== undefined) settings[k] = data.settings[k];
+    }
+    state.settings = Object.assign({}, DEFAULT_SETTINGS, settings);
+    if (Array.isArray(data.catalogue) && data.catalogue.length) {
+      state.catalogue = data.catalogue.slice(0, 100).map((c) => ({ id: 'c_' + crypto.randomUUID().slice(0, 6), name: String((c && c.name) || 'Service').slice(0, 80), price: Math.max(0, Number(c && c.price) || 0) }));
+    }
+    state.reviews = Array.isArray(data.reviews) ? data.reviews : [];
+    state.emails = Array.isArray(data.emails) ? data.emails : [];
+    state.leads = Array.isArray(data.leads) ? data.leads : [];
+    state.quotes = Array.isArray(data.quotes) ? data.quotes : [];
+    state.documents = Array.isArray(data.documents) ? data.documents : [];
+    state.activity = Array.isArray(data.activity) ? data.activity.slice(0, 200) : [];
+    state.notifications = Array.isArray(data.notifications) ? data.notifications.slice(0, 100) : [];
+    state.quoteSeq = deriveQuoteSeq(state.quotes);
+    save();
+    return state;
+  }
+
   function clearWorkspace() {
     const keepSettings = { ...state.settings };
     const keepCatalogue = state.catalogue.map((c) => ({ ...c }));
@@ -577,7 +605,7 @@ function createStore(dataDir) {
     getAuth, updateAuth, getPush, updatePush, getSms, updateSms, getWhatsapp, updateWhatsapp, getWebhook, updateWebhook, getGcal, updateGcal, getGbp, updateGbp, getStaff, persist,
     backupNow, listBackups, restoreBackup, getBackupFile,
     getReviews, getReview, addReview, updateReview, deleteReview,
-    addActivity, updateSettings, resetDemo, clearWorkspace,
+    addActivity, updateSettings, resetDemo, clearWorkspace, importWorkspace,
     DEFAULT_SETTINGS
   };
 }

@@ -2214,3 +2214,42 @@ test('Hosted first-run guard: proxied /api and /app stay closed until setup, dem
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
 });
+
+test('Workspace import: replaces data, keeps login/connections/staff, rejects junk', async () => {
+  const storeLib = require('../server/lib/store.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lhq-import-'));
+  const st = storeLib.createStore(dir);
+  st.updateAuth({ email: 'owner@example.com', name: 'Owner', salt: 's', hash: 'h' });
+  st.updateGmail({ clientId: 'cid' });
+  st.getStaff().push({ id: 's1', name: 'Sam', email: 'sam@example.com', role: 'staff', active: true });
+  st.persist();
+  const exported = {
+    settings: { businessName: 'Imported Plumbing', tone: 'professional', signature: 'The Imported Team' },
+    catalogue: [{ name: 'Boiler service', price: 90 }, { name: 'Leak repair', price: 120 }],
+    reviews: [{ id: 'r1', author: 'Imported Reviewer', rating: 5, text: 'Great work', status: 'pending' }],
+    emails: [], leads: [{ id: 'l1', name: 'Imported Lead', contact: '0871112222', source: 'Phone', message: 'Hi', status: 'new' }],
+    quotes: [{ id: 'q1', ref: 'Q-2026-0007', customerName: 'Quote Person', customerEmail: 'q@example.com', status: 'sent', items: [], total: 90, currency: 'EUR', createdAt: Date.now(), validUntil: Date.now() + 86400000 }],
+    documents: [], activity: [{ id: 'a1', type: 'x', at: Date.now() }], notifications: []
+  };
+  st.importWorkspace(exported);
+  assert.equal(st.getSettings().businessName, 'Imported Plumbing');
+  assert.equal(st.getCollection('reviews')[0].author, 'Imported Reviewer');
+  assert.equal(st.getCatalogue().length, 2);
+  assert.equal(st.getCatalogue()[0].name, 'Boiler service');
+  assert.equal(st.getAuth().email, 'owner@example.com', 'login kept');
+  assert.equal(st.getGmail().clientId, 'cid', 'connections kept');
+  assert.equal(st.getStaff().length, 1, 'staff kept');
+  assert.equal(st.nextQuoteRef(new Date('2026-05-01').getTime()), 'Q-2026-0008', 'quote sequence continues after imported refs');
+  assert.throws(() => st.importWorkspace(null), /not a LilanHQ workspace/);
+  assert.throws(() => st.importWorkspace({ reviews: 'nope' }), /Invalid workspace/);
+  fs.rmSync(dir, { recursive: true, force: true });
+  await withServer(async (base) => {
+    const bad = await sendJson(base, '/api/workspace/import', 'POST', { data: { reviews: 'nope' } });
+    assert.equal(bad.res.status, 400);
+    const ok = await sendJson(base, '/api/workspace/import', 'POST', { data: exported });
+    assert.equal(ok.res.status, 200);
+    assert.equal(ok.data.state.settings.businessName, 'Imported Plumbing');
+    assert.ok(ok.data.state.leads.some((l) => l.name === 'Imported Lead'));
+    assert.ok(ok.data.state.reviews.some((r) => r.author === 'Imported Reviewer' && r.draft && r.draft.length > 10), 'drafts regenerated after import');
+  });
+});

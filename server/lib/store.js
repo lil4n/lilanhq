@@ -33,6 +33,7 @@ const DEFAULT_SETTINGS = {
   facebookPage: '',
   reviewLink: '',
   onboardingDone: true,
+  linksShared: false,
   aiKey: '',
   model: 'gemini-3.1-flash-lite'
 };
@@ -300,7 +301,8 @@ function createStore(dataDir) {
       bookingSlotMinutes: Number(s.bookingSlotMinutes) || 60, bookingLeadHours: s.bookingLeadHours == null ? 2 : Number(s.bookingLeadHours),
       bookingDays: s.bookingDays || '1,2,3,4,5',
       instagram: s.instagram || '', facebookPage: s.facebookPage || '', reviewLink: s.reviewLink || '',
-      onboardingDone: s.onboardingDone !== false
+      onboardingDone: s.onboardingDone !== false,
+      linksShared: s.linksShared === true
     };
   }
 
@@ -360,6 +362,7 @@ function createStore(dataDir) {
     if (typeof patch.gmailLeads === 'boolean') s.gmailLeads = patch.gmailLeads;
     if (typeof patch.gmailAutoSync === 'boolean') s.gmailAutoSync = patch.gmailAutoSync;
     if (typeof patch.onboardingDone === 'boolean') s.onboardingDone = patch.onboardingDone;
+    if (typeof patch.linksShared === 'boolean') s.linksShared = patch.linksShared;
     save();
     return s;
   }

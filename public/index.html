@@ -348,7 +348,7 @@
     <div class="hero-copy reveal">
       <div class="hero-kicker"><i></i>All-in-one business manager for local trades &amp; service businesses &middot; reviews &middot; Gmail &middot; leads &middot; quotes &middot; documents</div>
       <h1>Your whole front&nbsp;desk.<span class="grey">One dashboard.</span></h1>
-      <p class="hero-sub">Built for plumbers, electricians, handymen and local service businesses. It syncs your Gmail inbox and drafts replies, writes your Google review replies, catches leads and missed calls, builds quotes and pulls invoice data into one dashboard &mdash; nothing goes out without your click.</p>
+      <p class="hero-sub">Built for plumbers, electricians, handymen and local service businesses. It syncs your Gmail inbox and drafts replies, writes your Google review replies, catches leads from your forms and turns missed calls into a ready-to-send text-back, builds quotes and pulls invoice data into one dashboard &mdash; nothing goes out without your click.</p>
       <div class="cta-row">
         <a class="btn btn-solid" href="/demo"><span>Try the live demo</span><span class="arrow" aria-hidden="true">&rarr;</span></a>
         <a class="btn btn-ghost" href="#video">Watch 45s demo</a>
@@ -446,6 +446,7 @@
     <div class="video-frame">
       <video controls preload="metadata" poster="/demo-poster.jpg" playsinline>
         <source src="/demo.mp4" type="video/mp4">
+        <track kind="captions" src="/demo.vtt" srclang="en" label="English" default>
         Your browser cannot play the video &mdash; <a href="/demo">open the live demo instead</a>.
       </video>
     </div>
@@ -503,8 +504,8 @@
           <span class="bc-tag">Module 05 &middot; Documents</span>
         </div>
         <h3>Documents</h3>
-        <p>Paste an invoice, receipt or enquiry email, open a .txt file, upload a text-based PDF or snap a photo &mdash; OCR reads the text for you. The date, vendor, reference, net, VAT and total are pulled out into a clean table you can export to CSV.</p>
-        <div class="bc-foot"><span class="chip"><i></i>Paste / PDF / photo OCR</span><span class="chip"><i></i>Export CSV</span><span class="chip"><i></i>Smart extraction</span></div>
+        <p>Paste an invoice, receipt or enquiry email, open a .txt file, upload a text-based PDF or &mdash; on Windows &mdash; snap a photo and let OCR read it for you. The date, vendor, reference, net, VAT and total are pulled out into a clean table you can export to CSV.</p>
+        <div class="bc-foot"><span class="chip"><i></i>Paste / .txt / PDF</span><span class="chip"><i></i>Photo OCR on Windows</span><span class="chip"><i></i>Export CSV</span></div>
       </article>
       <article class="bento-card span4">
         <div class="bc-head">
@@ -559,7 +560,7 @@
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>Cancel any time &mdash; no lock-in</li>
         </ul>
         <a class="btn btn-solid" href="/demo"><span>Try the live plumber demo</span><span class="arrow" aria-hidden="true">&rarr;</span></a>
-        <p class="fine" style="margin-top:12px">Want the pilot? Read the one-page <a href="/pilot">pilot agreement</a> and email <a href="mailto:lilanlibert2012@gmail.com">lilanlibert2012@gmail.com</a>.</p>
+        <p class="fine" style="margin-top:12px">Want the pilot? Read the one-page <a href="/pilot">pilot agreement</a>, download the <a href="/lilanhq-pilot-proposal.pdf">one-page proposal (PDF)</a> and email <a href="mailto:lilanlibert2012@gmail.com">lilanlibert2012@gmail.com</a>.</p>
       </article>
     </div>
     <p class="pricing-note"><b>Honest limits of v1:</b> Gmail, the website enquiry form, the booking page, quotes, staff logins, backups and phone push (installed as an app over HTTPS or localhost) work today. Reviews arrive through the Gmail review-notification bridge or by pasting; direct Google Business Profile sync and posting needs Google to approve Business Profile API access (optional, not included in the pilot). WhatsApp, Instagram and Facebook message intake need a Meta app (optional). SMS alerts need your own paid Twilio account. Photo OCR for documents needs Windows on the server (text PDFs and pasting work everywhere). Public forms, the booking page and phone alerts need the app hosted online to reach customers.</p>
@@ -575,7 +576,8 @@
       <details><summary>Which parts need extra Google or Meta approval?</summary><p>Direct Google Business Profile sync and posting needs Google to approve Business Profile API access; until then reviews arrive through the Gmail review-notification bridge or by pasting. WhatsApp, Instagram and Facebook message intake need a Meta app, and SMS alerts need your own Twilio account. Everything else works today.</p></details>
       <details><summary>Will Gmail ever disconnect?</summary><p>While the Google app is in testing mode, Google can occasionally ask you to reconnect Gmail &mdash; one click in Admin. The app shows a clear banner, and everything else keeps working while you reconnect.</p></details>
       <details><summary>Can my staff use it too?</summary><p>Yes. Add staff or manager logins in Admin. Staff can use Today, Reviews, Emails, Leads, Quotes, Calendar and Documents; only the owner can change settings, connections, staff and backups.</p></details>
-      <details><summary>What does it cost after the pilot?</summary><p>The first 14 days are free, including done-for-you setup. After that it is &euro;99 one-off setup + &euro;49/month solo (or &euro;79/month for up to 5 staff), hosting included. The first 3 pilot clients get &euro;29/month for 3 months. Cancel any time &mdash; details on the <a href="/pilot">pilot agreement</a> page.</p></details>
+      <details><summary>What does it cost after the pilot?</summary><p>The first 14 days are free, including done-for-you setup. After that it is &euro;99 one-off setup + &euro;49/month solo (or &euro;79/month for up to 5 staff), hosting included. The first 3 pilot clients get &euro;29/month for 3 months. One recovered call-out or job usually pays for months of the Solo plan. Cancel any time &mdash; details on the <a href="/pilot">pilot agreement</a> page.</p></details>
+      <details><summary>Can it read photos of receipts and invoices?</summary><p>Yes on Windows. Photo OCR uses Windows' built-in text recognition, so uploading a photo works when LilanHQ runs on a Windows PC (like the local setup I install for you). Text-based PDFs, .txt files and pasted text work on every platform.</p></details>
       <details><summary>How long does setup take?</summary><p>About 30&ndash;45 minutes on a call: pick your trade, fill your price list, share your enquiry form and booking page, add your review link and connect Gmail and Google Calendar.</p></details>
     </div>
   </section>

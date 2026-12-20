@@ -603,8 +603,8 @@
   .ob-summary { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; background: var(--surface-2); font-size: 13px; line-height: 1.65; }
   .ob-summary b { color: var(--ink); }
   @media (max-width: 560px) { .ob-trades { grid-template-columns: 1fr; } }
-  .toast { position: fixed; right: 20px; bottom: 20px; z-index: 120; background: var(--pill); color: var(--pill-ink); padding: 12px 18px; border-radius: 999px; font-size: 13px; font-weight: 600; box-shadow: var(--shadow); opacity: 0; transform: translateY(8px); transition: opacity .25s, transform .25s; pointer-events: none; max-width: min(420px, calc(100% - 32px)); }
-  .toast.show { opacity: 1; transform: none; }
+  .toast { position: fixed; left: 50%; top: 18px; right: auto; bottom: auto; z-index: 120; background: var(--pill); color: var(--pill-ink); padding: 12px 18px; border-radius: 999px; font-size: 13px; font-weight: 600; box-shadow: var(--shadow); opacity: 0; transform: translate(-50%, -10px); transition: opacity .25s, transform .25s; pointer-events: none; max-width: min(420px, calc(100% - 32px)); text-align: center; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
   .loading-wrap { display: grid; place-items: center; min-height: 60vh; color: var(--muted); font-size: 14px; }
 
   @media (max-width: 1180px) {
@@ -905,7 +905,7 @@
           <button class="btn btn-solid" type="button" id="addDocBtn">+ Extract document</button>
         </div>
       </div>
-      <div class="mode-strip"><span class="badge2 st-green">Paste / .txt / PDF / photo mode</span><span><b>PDF and photo OCR supported</b> &mdash; paste text, open a .txt file, upload a text-based PDF or a photo of an invoice/receipt. Export the table to CSV any time.</span></div>
+      <div class="mode-strip" id="docModeStrip"><span class="badge2 st-green">Paste / .txt / PDF / photo mode</span><span><b>PDF and photo OCR supported</b> &mdash; paste text, open a .txt file, upload a text-based PDF or a photo of an invoice/receipt. Export the table to CSV any time.</span></div>
       <div class="stats" id="docsStats"></div>
       <div id="docsBody"></div>
     </section>
@@ -1486,6 +1486,10 @@
       </div>
     </div>
     <p class="fine">Works while LilanHQ is running and customers can reach this address. On this computer only, test it from the same machine; for the public internet the app needs to be hosted online.</p>
+    <div class="key-row" style="margin-top:10px">
+      <button class="btn btn-solid btn-sm" type="button" id="markSharedBtn">Mark links as shared</button>
+      <span class="fine" style="margin:0">Ticks "Share your enquiry form and booking link" in Admin &rarr; Go-live checklist.</span>
+    </div>
     <div class="modal-actions">
       <button class="btn btn-ghost btn-sm" type="button" id="leadFormClose">Close</button>
     </div>
@@ -1584,7 +1588,7 @@
 <div class="modal-backdrop" id="docModal" role="dialog" aria-modal="true" aria-labelledby="docModalTitle">
   <div class="modal modal-lg">
     <h3 id="docModalTitle">Extract a document</h3>
-    <p class="hint">Paste the text of an invoice, receipt or enquiry email &mdash; or upload a text-based PDF, a photo (PNG/JPG, read with OCR) or a .txt file. We pull out the date, vendor, reference and totals.</p>
+    <p class="hint" id="docModalHint">Paste the text of an invoice, receipt or enquiry email &mdash; or upload a text-based PDF, a photo (PNG/JPG, read with OCR) or a .txt file. We pull out the date, vendor, reference and totals.</p>
 
     <div id="docStep1">
       <div class="sample-row">
@@ -3830,13 +3834,13 @@
     var gc = state.gcal || {};
     var ch = state.channels || {};
     var items = [
-      { done: !!(s.businessName && s.signature && s.rules), label: 'Set your business voice (name, tone, sign-off, rules)', action: 'settings', btn: 'Open Settings' },
-      { done: (state.catalogue || []).length > 0, label: 'Add your services and prices', action: 'quotes', btn: 'Price list' },
-      { done: !!(g.connected), label: 'Connect Gmail to sync and send replies', action: 'admin', btn: 'Connections' },
+      { done: !!(s.businessName && s.signature && s.rules), label: 'Set your business voice (name, tone, sign-off, rules)', action: 'settings', btn: 'Settings' },
+      { done: (state.catalogue || []).length > 0, label: 'Add your services and prices', action: 'quotes', btn: 'Quotes' },
+      { done: !!(g.connected), label: 'Connect Gmail to sync and send replies', action: 'admin', btn: 'Admin' },
       { done: !!(gc.connected), label: 'Connect Google Calendar so bookings sync', action: 'calendar', btn: 'Calendar' },
       { done: !!(s.reviewLink && /^https?:\/\//i.test(s.reviewLink)), label: 'Add your Google review link', action: 'settings', btn: 'Settings' },
-      { done: true, label: 'Share your enquiry form and booking link', action: 'share', btn: 'Get links' },
-      { done: (Number(ch.pushDevices) || 0) > 0, label: 'Add a phone for push alerts (bell -> Enable phone push)', action: 'bell', btn: 'Alerts' }
+      { done: !!(s.linksShared || (state.leads || []).some(function (l) { return l.source === 'Website form' || l.source === 'Website booking'; })), label: 'Share your enquiry form and booking link', action: 'share', btn: 'Leads' },
+      { done: (Number(ch.pushDevices) || 0) > 0, label: 'Add a phone for push alerts (bell -> Enable phone push)', action: 'bell', btn: 'Bell' }
     ];
     var done = items.filter(function (x) { return x.done; }).length;
     var cnt = $('#goliveCount'); if (cnt) cnt.textContent = done + ' / ' + items.length;
@@ -3852,6 +3856,22 @@
         else { setTab(a); renderAll(); }
       });
     });
+  }
+
+  function renderDocCapabilities() {
+    var ocr = !!(state.capabilities && state.capabilities.ocr);
+    var strip = $('#docModeStrip');
+    if (strip) {
+      strip.innerHTML = ocr
+        ? '<span class="badge2 st-green">Paste / .txt / PDF / photo mode</span><span><b>PDF and photo OCR supported</b> &mdash; paste text, open a .txt file, upload a text-based PDF or a photo of an invoice/receipt. Export the table to CSV any time.</span>'
+        : '<span class="badge2 st-green">Paste / .txt / PDF mode</span><span><b>PDF upload supported</b> for text-based PDFs &mdash; paste text, open a .txt file or upload a text-based PDF. Photo OCR needs the app running on Windows. Export the table to CSV any time.</span>';
+    }
+    var hint = $('#docModalHint');
+    if (hint) {
+      hint.innerHTML = ocr
+        ? 'Paste the text of an invoice, receipt or enquiry email &mdash; or upload a text-based PDF, a photo (PNG/JPG, read with OCR) or a .txt file. We pull out the date, vendor, reference and totals.'
+        : 'Paste the text of an invoice, receipt or enquiry email &mdash; or upload a text-based PDF or a .txt file. We pull out the date, vendor, reference and totals. Photo OCR needs the app running on Windows.';
+    }
   }
 
   function renderSmsUi() {
@@ -4689,6 +4709,7 @@
     renderGmailUi();
     renderAccountUi();
     renderGoLive();
+    renderDocCapabilities();
     renderSmsUi();
     renderChannelsUi();
     updatePushUI();
@@ -4744,6 +4765,15 @@
     $('#onboardSkip').addEventListener('click', onOnboardSkip);
     $('#leadFormBtn').addEventListener('click', openLeadFormModal);
     $('#leadFormClose').addEventListener('click', closeAllModals);
+    $('#markSharedBtn').addEventListener('click', async function () {
+      try {
+        var res = await api('/api/settings', { method: 'PUT', body: { linksShared: true } });
+        state = res.state;
+        renderAll();
+        fillSettings();
+        toast('Links marked as shared');
+      } catch (e) { toast(e.message); }
+    });
     $('#leadFormCopyLink').addEventListener('click', function () { copyText($('#leadFormLink').value, 'Enquiry form link copied'); });
     $('#leadFormCopyEmbed').addEventListener('click', function () { copyText($('#leadFormEmbed').value, 'Embed code copied'); });
     $('#set-gmailLeads').addEventListener('change', onGmailLeadsToggle);
@@ -4818,6 +4848,7 @@
       if (!f) return;
       var reader = new FileReader();
       if (/^image\//i.test(f.type) || /\.(png|jpe?g|webp|bmp|gif)$/i.test(f.name)) {
+        if (!(state.capabilities && state.capabilities.ocr)) { toast('Photo OCR needs the app running on Windows - paste the text or upload a PDF instead.'); this.value = ''; return; }
         if (f.size > 4 * 1024 * 1024) { toast('Photo is too large (max 4 MB).'); this.value = ''; return; }
         reader.onload = async function () {
           toast('Reading text from photo...');

@@ -2253,3 +2253,37 @@ test('Workspace import: replaces data, keeps login/connections/staff, rejects ju
     assert.ok(ok.data.state.reviews.some((r) => r.author === 'Imported Reviewer' && r.draft && r.draft.length > 10), 'drafts regenerated after import');
   });
 });
+
+test('Static media: mp4 Range requests, video MIME, captions, /app.html redirect, OCR capability, linksShared', async () => {
+  await withServer(async (base) => {
+    const part = await fetch(base + '/demo.mp4', { headers: { range: 'bytes=0-99' } });
+    assert.equal(part.status, 206);
+    assert.equal(part.headers.get('content-type'), 'video/mp4');
+    assert.equal(part.headers.get('accept-ranges'), 'bytes');
+    assert.match(part.headers.get('content-range') || '', /^bytes 0-99\/\d+$/);
+    const buf = Buffer.from(await part.arrayBuffer());
+    assert.equal(buf.length, 100);
+    const head = await fetch(base + '/demo.mp4', { method: 'HEAD' });
+    assert.equal(head.status, 200);
+    assert.equal(head.headers.get('content-type'), 'video/mp4');
+    const badRange = await fetch(base + '/demo.mp4', { headers: { range: 'bytes=99999999-' } });
+    assert.equal(badRange.status, 416);
+    const vtt = await fetch(base + '/demo.vtt');
+    assert.equal(vtt.status, 200);
+    assert.match(vtt.headers.get('content-type') || '', /text\/vtt/);
+    const appHtml = await fetch(base + '/app.html', { redirect: 'manual' });
+    assert.equal(appHtml.status, 302);
+    assert.equal(appHtml.headers.get('location'), '/app');
+    const pdf = await fetch(base + '/lilanhq-pilot-proposal.pdf', { method: 'HEAD' });
+    assert.equal(pdf.status, 200);
+    assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+    const st = await getJson(base, '/api/state');
+    assert.equal(typeof st.data.capabilities.ocr, 'boolean');
+    assert.equal(st.data.settings.linksShared, false);
+    const upd = await sendJson(base, '/api/settings', 'PUT', { linksShared: true });
+    assert.equal(upd.res.status, 200);
+    assert.equal(upd.data.state.settings.linksShared, true);
+    const bad = await sendJson(base, '/api/settings', 'PUT', { linksShared: 'yes' });
+    assert.equal(bad.res.status, 400);
+  });
+});

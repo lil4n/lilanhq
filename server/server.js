@@ -46,8 +46,15 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
   '.ico': 'image/x-icon',
-  '.txt': 'text/plain; charset=utf-8'
+  '.txt': 'text/plain; charset=utf-8',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.vtt': 'text/vtt; charset=utf-8',
+  '.pdf': 'application/pdf',
+  '.webmanifest': 'application/manifest+json',
+  '.woff2': 'font/woff2'
 };
 
 function json(res, code, obj) {
@@ -136,6 +143,7 @@ function sanitizeSettingsPatch(body) {
   if (typeof body.gmailLeads === 'boolean') out.gmailLeads = body.gmailLeads;
   if (typeof body.gmailAutoSync === 'boolean') out.gmailAutoSync = body.gmailAutoSync;
   if (typeof body.onboardingDone === 'boolean') out.onboardingDone = body.onboardingDone;
+  if (typeof body.linksShared === 'boolean') out.linksShared = body.linksShared;
   if (typeof body.bookingSlotMinutes === 'number' && Number.isFinite(body.bookingSlotMinutes)) out.bookingSlotMinutes = Math.round(body.bookingSlotMinutes);
   if (typeof body.bookingLeadHours === 'number' && Number.isFinite(body.bookingLeadHours)) out.bookingLeadHours = Math.round(body.bookingLeadHours);
   return out;
@@ -295,6 +303,10 @@ function createApp(opts) {
   let demoStore = null;
   const demoDir = path.join(os.tmpdir(), 'lilanhq-demo-' + process.pid);
   const demoStores = new Map();
+  function dropDemoStore(sid) {
+    demoStores.delete(sid);
+    try { fs.rmSync(path.join(os.tmpdir(), 'lilanhq-demo-s-' + sid), { recursive: true, force: true }); } catch (_) {}
+  }
   function resetDemoStore(target) {
     try {
       const s = target || demoStore || (demoStore = createStore(demoDir));
@@ -308,18 +320,20 @@ function createApp(opts) {
       if (!demoStore) resetDemoStore();
       return demoStore;
     }
-    let s = demoStores.get(sid);
-    if (!s) {
-      if (demoStores.size >= 40) {
-        const oldest = demoStores.keys().next().value;
-        demoStores.delete(oldest);
-        try { fs.rmSync(path.join(os.tmpdir(), 'lilanhq-demo-s-' + oldest), { recursive: true, force: true }); } catch (_) {}
-      }
-      s = createStore(path.join(os.tmpdir(), 'lilanhq-demo-s-' + sid));
-      demoStores.set(sid, s);
+    const now = Date.now();
+    for (const [k, v] of demoStores) {
+      if (now - v.last > 30 * 60 * 1000) dropDemoStore(k);
+    }
+    let entry = demoStores.get(sid);
+    if (!entry) {
+      if (demoStores.size >= 40) dropDemoStore(demoStores.keys().next().value);
+      const s = createStore(path.join(os.tmpdir(), 'lilanhq-demo-s-' + sid));
+      entry = { store: s, last: now };
+      demoStores.set(sid, entry);
       resetDemoStore(s);
     }
-    return s;
+    entry.last = now;
+    return entry.store;
   }
   const envKey = String(process.env.REVIEW_AI_KEY || '').trim();
   if (envKey && !store.getSettings().aiKey) store.updateSettings({ aiKey: envKey });
@@ -1031,6 +1045,7 @@ function createApp(opts) {
       sms: smsStatus(),
       channels: channelsStatus(),
       webhook: webhookStatus(),
+      capabilities: { ocr: process.platform === 'win32' },
       account: (() => { const a = store.getAuth(); return { hasAccount: Boolean(a.email), email: a.email || '', name: a.name || '' }; })(),
       stats: {
         reviews: reviewStats(reviews),
@@ -1049,15 +1064,39 @@ function createApp(opts) {
     if (!file.startsWith(path.resolve(PUBLIC_DIR) + path.sep) && file !== path.resolve(PUBLIC_DIR)) {
       res.writeHead(403); res.end('Forbidden'); return;
     }
-    fs.readFile(file, (err, data) => {
-      if (err) {
+    fs.stat(file, (err, st) => {
+      if (err || !st.isFile()) {
         res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
         res.end('Not found');
         return;
       }
       const ext = path.extname(file).toLowerCase();
-      res.writeHead(200, { 'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': 'no-store', 'content-length': data.length });
-      res.end(data);
+      const type = MIME[ext] || 'application/octet-stream';
+      const isMedia = ['.mp4', '.webm', '.png', '.jpg', '.jpeg', '.svg', '.ico', '.pdf', '.woff2'].indexOf(ext) !== -1;
+      const headers = { 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': isMedia ? 'public, max-age=3600' : 'no-store' };
+      const range = req.headers.range;
+      if (range && isMedia) {
+        const m = /^bytes=(\d*)-(\d*)$/.exec(String(range).trim());
+        if (m) {
+          let start = m[1] === '' ? null : parseInt(m[1], 10);
+          let end = m[2] === '' ? null : parseInt(m[2], 10);
+          if (start === null && end !== null) { start = Math.max(0, st.size - end); end = st.size - 1; }
+          if (start !== null && end === null) end = st.size - 1;
+          if (start === null || isNaN(start) || isNaN(end) || start > end || start >= st.size) {
+            res.writeHead(416, { 'content-range': 'bytes */' + st.size });
+            res.end();
+            return;
+          }
+          end = Math.min(end, st.size - 1);
+          res.writeHead(206, Object.assign({}, headers, { 'content-range': 'bytes ' + start + '-' + end + '/' + st.size, 'content-length': end - start + 1 }));
+          if (req.method === 'HEAD') { res.end(); return; }
+          fs.createReadStream(file, { start, end }).pipe(res);
+          return;
+        }
+      }
+      res.writeHead(200, Object.assign({}, headers, { 'content-length': st.size }));
+      if (req.method === 'HEAD') { res.end(); return; }
+      fs.createReadStream(file).pipe(res);
     });
   }
 
@@ -2284,6 +2323,7 @@ function createApp(opts) {
       if (body.gmailLeads !== undefined && typeof body.gmailLeads !== 'boolean') return json(res, 400, { error: 'Invalid value for gmailLeads.' });
       if (body.gmailAutoSync !== undefined && typeof body.gmailAutoSync !== 'boolean') return json(res, 400, { error: 'Invalid value for gmailAutoSync.' });
       if (body.onboardingDone !== undefined && typeof body.onboardingDone !== 'boolean') return json(res, 400, { error: 'Invalid value for onboardingDone.' });
+      if (body.linksShared !== undefined && typeof body.linksShared !== 'boolean') return json(res, 400, { error: 'Invalid value for linksShared.' });
       if (typeof body.tone === 'string' && !TONE_SET.has(body.tone.trim())) return json(res, 400, { error: 'Unknown tone of voice.' });
       if (typeof body.accent === 'string' && ['blue', 'violet', 'emerald', 'rose', 'amber'].indexOf(body.accent.trim()) === -1) return json(res, 400, { error: 'Unknown accent colour.' });
       if (typeof body.businessName === 'string' && !body.businessName.trim()) return json(res, 400, { error: 'Business name is required.' });
@@ -2374,6 +2414,11 @@ function createApp(opts) {
         if (!/^[a-f0-9]{8,32}$/.test(sid)) sid = crypto.randomBytes(8).toString('hex');
         res.setHeader('set-cookie', 'lhq_demo_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=1800');
         resetDemoStore(demoStoreFor(sid));
+      }
+      if (url.pathname === '/app.html') {
+        res.writeHead(302, { location: '/app', 'cache-control': 'no-store' });
+        res.end();
+        return;
       }
       if (url.pathname === '/app' || url.pathname === '/app/') {
         const a = store.getAuth();

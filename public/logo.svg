@@ -1,0 +1,19 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="LilanHQ">
+  <defs>
+    <linearGradient id="lhq-tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22335f"/>
+      <stop offset=".55" stop-color="#0e1a36"/>
+      <stop offset="1" stop-color="#070d1c"/>
+    </linearGradient>
+    <radialGradient id="lhq-gloss" cx=".22" cy=".08" r=".95">
+      <stop offset="0" stop-color="#fff" stop-opacity=".22"/>
+      <stop offset=".55" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="19" fill="url(#lhq-tile)"/>
+  <rect x="2" y="2" width="60" height="60" rx="19" fill="url(#lhq-gloss)"/>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="18.25" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="1.5"/>
+  <path d="M21.5 17.5v24.9c0 2.6 2.1 4.6 4.6 4.6h17.4" fill="none" stroke="#fff" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="43.6" cy="19.6" r="8.8" fill="none" stroke="#ffb224" stroke-opacity=".32" stroke-width="1.6"/>
+  <circle cx="43.6" cy="19.6" r="5.5" fill="#ffb224"/>
+</svg>

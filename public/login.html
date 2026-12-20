@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in - LilanHQ</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2322335f'/%3E%3Cstop offset='.55' stop-color='%230e1a36'/%3E%3Cstop offset='1' stop-color='%23070d1c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='60' height='60' rx='19' fill='url(%23g)'/%3E%3Cpath d='M21.5 17.5v24.9c0 2.6 2.1 4.6 4.6 4.6h17.4' fill='none' stroke='white' stroke-width='7.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='43.6' cy='19.6' r='5.5' fill='%23ffb224'/%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; }
+  :root { --font: "Inter", "Segoe UI Variable Display", "Segoe UI", ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; --bg: #f4f3ef; --ink: #0b1322; --ink-2: #27324a; --muted: #606b82; --line: rgba(15,28,56,.10); --line-strong: rgba(15,28,56,.19); --card: #fff; --accent: #2563eb; --accent-soft: rgba(37,99,235,.09); --red: #b91c1c; --red-soft: rgba(185,28,28,.08); --shadow: 0 1px 2px rgba(15,30,60,.04), 0 18px 40px -18px rgba(23,48,96,.20); }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: var(--font); background: var(--bg); color: var(--ink); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 28px 16px; -webkit-font-smoothing: antialiased; }
+  .wrap { width: 100%; max-width: 420px; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; letter-spacing: -.025em; margin-bottom: 16px; padding: 0 4px; }
+  .brand .mark { width: 28px; height: 28px; flex: none; }
+  .brand .mark svg { width: 100%; height: 100%; display: block; }
+  .brand .hq { background: var(--ink); color: #fff; font-size: 9px; font-weight: 800; letter-spacing: .06em; padding: 3px 5.5px; border-radius: 5.5px; margin-left: 2px; display: inline-block; line-height: 1; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); padding: 28px 26px; }
+  .eyebrow { font-family: ui-monospace, Consolas, monospace; font-size: 9.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+  h1 { margin: 8px 0 0; font-size: 26px; font-weight: 800; letter-spacing: -.04em; line-height: 1.08; }
+  .sub { margin: 10px 0 20px; font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+  .field { margin-bottom: 14px; }
+  label { display: block; font-size: 12px; font-weight: 650; color: var(--ink-2); margin-bottom: 6px; }
+  input { width: 100%; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--bg); color: var(--ink); padding: 12px 14px; font-family: inherit; font-size: 16px; line-height: 1.5; outline: none; transition: border-color .2s, box-shadow .2s; }
+  input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .btn { width: 100%; height: 48px; border: none; border-radius: 999px; background: var(--ink); color: #fff; font-family: inherit; font-size: 14.5px; font-weight: 650; cursor: pointer; margin-top: 4px; }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .err { margin: 12px 0 0; font-size: 13px; color: var(--red); background: var(--red-soft); border-radius: 10px; padding: 10px 12px; display: none; line-height: 1.45; }
+  .err.show { display: block; }
+  .fine { margin: 14px 0 0; font-size: 11.5px; color: #8a94a9; text-align: center; line-height: 1.5; }
+  .hidden { display: none !important; }
+  .pw-wrap { position: relative; display: block; }
+  .pw-wrap input { padding-right: 46px; }
+  .pw-eye { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: none; background: transparent; color: #606b82; cursor: pointer; display: grid; place-items: center; border-radius: 9px; padding: 0; }
+  .pw-eye:hover { color: #0b1322; background: rgba(17, 34, 68, .05); }
+  .pw-eye svg { width: 19px; height: 19px; display: block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <span class="mark" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><defs><linearGradient id="lhq-tile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22335f"/><stop offset=".55" stop-color="#0e1a36"/><stop offset="1" stop-color="#070d1c"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="19" fill="url(#lhq-tile)"/><path d="M21.5 17.5v24.9c0 2.6 2.1 4.6 4.6 4.6h17.4" stroke="#fff" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="43.6" cy="19.6" r="5.5" fill="#ffb224"/></svg></span>
+    <span>Lilan<b class="hq">HQ</b></span>
+  </div>
+  <div class="card">
+    <div class="eyebrow" id="eyebrow">Welcome back</div>
+    <h1 id="title">Sign in to your desk</h1>
+    <p class="sub" id="sub">Enter the email and password for this LilanHQ workspace.</p>
+    <form id="authForm" novalidate>
+      <div class="field hidden" id="nameField">
+        <label for="f-name">Your name</label>
+        <input id="f-name" type="text" maxlength="60" autocomplete="name" placeholder="e.g. Julian">
+      </div>
+      <div class="field">
+        <label for="f-email">Email</label>
+        <input id="f-email" type="email" maxlength="120" autocomplete="email" placeholder="you@business.com" required>
+      </div>
+      <div class="field">
+        <label for="f-password">Password</label>
+        <input id="f-password" type="password" maxlength="200" autocomplete="current-password" placeholder="At least 8 characters" required>
+      </div>
+      <div class="field hidden" id="confirmField">
+        <label for="f-confirm">Confirm password</label>
+        <input id="f-confirm" type="password" maxlength="200" autocomplete="new-password" placeholder="Repeat the password">
+      </div>
+      <div class="field hidden" id="tokenField">
+        <label for="f-token">Setup token</label>
+        <input id="f-token" type="text" maxlength="80" autocomplete="off" placeholder="Token printed in the server log">
+      </div>
+      <button class="btn" id="submitBtn" type="submit">Sign in</button>
+      <p class="err" id="authErr" role="alert"></p>
+    </form>
+    <p class="fine" id="fine">Protected workspace. Sessions last 30 days on this device.</p>
+  </div>
+</div>
+<script>
+(function () {
+  var hasAccount = true;
+  var setupRequired = false;
+  var form = document.getElementById('authForm');
+  var btn = document.getElementById('submitBtn');
+  var errEl = document.getElementById('authErr');
+  function showErr(m) { errEl.textContent = m; errEl.classList.add('show'); }
+  (function addEyeToggles() {
+    var eyeOn = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>';
+    var eyeOff = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.4 10.4 0 0 1 12 19c-6.4 0-10-7-10-7a18.5 18.5 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="M1 1l22 22"/></svg>';
+    var inputs = document.querySelectorAll('input[type="password"]');
+    for (var i = 0; i < inputs.length; i++) {
+      (function (inp) {
+        var wrap = document.createElement('div');
+        wrap.className = 'pw-wrap';
+        inp.parentNode.insertBefore(wrap, inp);
+        wrap.appendChild(inp);
+        var eye = document.createElement('button');
+        eye.type = 'button';
+        eye.className = 'pw-eye';
+        eye.setAttribute('aria-label', 'Show password');
+        eye.title = 'Show password';
+        eye.innerHTML = eyeOn;
+        eye.addEventListener('click', function () {
+          var show = inp.type === 'password';
+          inp.type = show ? 'text' : 'password';
+          eye.innerHTML = show ? eyeOff : eyeOn;
+          eye.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+          eye.title = show ? 'Hide password' : 'Show password';
+          inp.focus();
+        });
+        wrap.appendChild(eye);
+      })(inputs[i]);
+    }
+  })();
+  function setMode(account) {
+    hasAccount = account;
+    document.getElementById('nameField').classList.toggle('hidden', account);
+    document.getElementById('confirmField').classList.toggle('hidden', account);
+    document.getElementById('tokenField').classList.toggle('hidden', account || !setupRequired);
+    document.getElementById('eyebrow').textContent = account ? 'Welcome back' : 'First-time setup';
+    document.getElementById('title').textContent = account ? 'Sign in to your desk' : 'Create your login';
+    document.getElementById('sub').textContent = account ? 'Enter the email and password for this LilanHQ workspace.' : 'Set the email and password that protect this LilanHQ workspace. Only the owner needs one login.' + (setupRequired ? ' Enter the setup token printed in the server log (SETUP_TOKEN).' : '');
+    btn.textContent = account ? 'Sign in' : 'Create account';
+    document.getElementById('f-password').setAttribute('autocomplete', account ? 'current-password' : 'new-password');
+    document.getElementById('fine').textContent = account ? 'Protected workspace. Sessions last 30 days on this device.' : 'Passwords are hashed on this server (scrypt). Keep them private.';
+  }
+  fetch('/api/auth/status').then(function (r) { return r.json(); }).then(function (s) {
+    if (s && s.authed) { location.replace('/app'); return; }
+    setupRequired = Boolean(s && !s.hasAccount && s.setupRequired);
+    setMode(Boolean(s && s.hasAccount));
+  }).catch(function () {});
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    errEl.classList.remove('show');
+    var email = document.getElementById('f-email').value.trim();
+    var password = document.getElementById('f-password').value;
+    if (!email) { showErr('Please enter your email.'); return; }
+    if (!password) { showErr('Please enter your password.'); return; }
+    var payload;
+    if (hasAccount) {
+      payload = { email: email, password: password };
+    } else {
+      var name = document.getElementById('f-name').value.trim();
+      var confirm = document.getElementById('f-confirm').value;
+      if (password.length < 8) { showErr('Password must be at least 8 characters.'); return; }
+      if (password !== confirm) { showErr('Passwords do not match.'); return; }
+      payload = { name: name, email: email, password: password };
+      if (setupRequired) {
+        var token = document.getElementById('f-token').value.trim();
+        if (!token) { showErr('Enter the setup token printed in the server log.'); return; }
+        payload.setupToken = token;
+      }
+    }
+    btn.disabled = true; btn.textContent = hasAccount ? 'Signing in...' : 'Creating...';
+    fetch(hasAccount ? '/api/auth/login' : '/api/auth/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, data: d }; }); })
+      .then(function (r) {
+        if (!r.ok) throw new Error((r.data && r.data.error) || 'Something went wrong.');
+        location.replace('/app');
+      })
+      .catch(function (e) {
+        btn.disabled = false; btn.textContent = hasAccount ? 'Sign in' : 'Create account';
+        showErr(e && e.message ? e.message : 'Something went wrong.');
+      });
+  });
+})();
+</script>
+</body>
+</html>

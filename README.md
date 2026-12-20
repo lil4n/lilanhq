@@ -1,0 +1,131 @@
+# LilanHQ
+
+LilanHQ is an all-in-one AI front desk for local trades and service businesses: Google review replies, Gmail replies, leads, quotes, calendar, documents and history in one dashboard with one voice. Zero-dependency Node server + static dashboard.
+
+**One promise everywhere:** LilanHQ drafts replies in seconds — even at 2am — ready for the owner to approve in the morning. Nothing goes out without the owner's click.
+
+## Run
+
+```
+node server/server.js
+```
+
+- Landing page:  http://127.0.0.1:8899/
+- Live demo:     http://127.0.0.1:8899/demo  (plumber sample workspace, separate temporary store, changes are not saved)
+- Dashboard:     http://127.0.0.1:8899/app   (redirects to `/login` once an owner account exists)
+- Windows: double-click `start.cmd`
+
+Environment variables (all optional):
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `8899` | Port to listen on |
+| `HOST` | `127.0.0.1` | Bind address (`0.0.0.0` for LAN/tunnel access) |
+| `DATA_DIR` | `server/data` | Where `store.json` and `backups/` live |
+| `SETUP_TOKEN` | _(auto-generated &amp; printed in the log)_ | Token required to create the first owner account from a hosted or proxied browser (non-loopback or behind `X-Forwarded-*`). Direct local requests on `127.0.0.1` do not need it. The `/login` first-run form asks for the token when required. |
+| `REVIEW_AI_KEY` | _(empty)_ | Explicit Gemini key for optional AI-written drafts. Never falls back to `GOOGLE_API_KEY`. |
+| `GMAIL_CLIENT_ID` / `GMAIL_CLIENT_SECRET` / `GMAIL_REDIRECT_URI` | _(empty)_ | Optional seed for the Google OAuth client (same values can be saved in Admin -> Gmail). |
+| `GMAIL_POLL_MINUTES` | `2` | Minutes between automatic Gmail inbox syncs (`0` disables polling; can also be toggled in Admin -> Gmail). |
+| `BACKUP_HOURS` | `6` | Hours between automatic store backups (`0` disables the timer; manual Backup now still works). |
+| `GMAIL_AUTH_URL` / `GMAIL_TOKEN_URL` / `GMAIL_API_BASE` / `GMAIL_REVOKE_URL` | Google endpoints | Override Google endpoints (used by the mock-server tests). |
+| `GCAL_API_BASE` | Google endpoint | Override the Google Calendar API base URL (used by tests). |
+| `GBP_API_BASE` / `GBP_ACCOUNTS_BASE` | Google endpoints | Override the Google Business Profile endpoints (used by tests). |
+| `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_FROM` / `TWILIO_TO` | _(empty)_ | Optional seed for SMS alerts. `TWILIO_API_BASE` overrides the Twilio endpoint for tests. |
+
+## Features
+
+- **Today queue:** Reply now / Chase / Finish work queue plus a quick-start checklist. Chase now includes lead follow-ups, quote follow-up nudges, quotes about to expire and review reminders. Quote follow-ups can be sent for real through Gmail (**Approve & send via Gmail**) when Gmail is connected.
+- **Reviews:** paste a review in, or let the **Gmail review bridge** turn Google Business Profile review-notification emails in Gmail into reviews with drafted replies automatically (no Google approval needed). **Google Business Profile** integration (`server/lib/gbp.js`) does real OAuth (`business.manage`), imports reviews with drafts and posts **Approve & post to Google** directly to Google — it needs Google to approve Business Profile API access for the Cloud project. Approving a non-Google review records the reply locally for copying into Google.
+- **Emails (Gmail):** connect your own Gmail via OAuth (Admin -> Gmail). Unread inbox emails are fetched, classified (booking / quote / complaint / question / general) and drafted; **Approve & send via Gmail** sends in the same thread and marks the message read. Gmail -> Leads uses `looksLikeLeadEmail()` so only real customer enquiries become leads (bulk mail, automated senders, receipts, marketing and self-mail are ignored or imported quietly with no ping). Background auto-sync can be switched off (`gmailAutoSync`).
+- **Leads:** enquiries arrive from the built-in **website enquiry form** (`/enquiry`), the **booking page** (`/book`), Gmail enquiries, WhatsApp / Instagram / Facebook webhooks, **Log missed call** (one-tap text-back draft with `sms:` and WhatsApp links), or manually. Every new lead gets a first-reply draft, a hot / warm / cold label and a notification; contacted leads get a follow-up draft and due badge. Review requests can be drafted, sent via WhatsApp / email and tracked with a 3-day reminder.
+- **Quotes:** quote builder from the editable price list, totals, configurable validity days, monotonic `Q-YYYY-0001` refs, printable `/quote/<id>` page, **Email quote** (mailto), and a **follow-up nudge** that becomes due after `followUpDays` once a quote is marked sent (copy / email / mark follow-up sent).
+- **Calendar:** month grid + upcoming list built from bookings, manual appointments (`+ New appointment`) and read-only **Google Calendar** events. Connecting Google Calendar (`calendar.events` scope) pushes new bookings as events and deletes them with the lead.
+- **Documents:** paste invoice / receipt / enquiry text, open a `.txt` file, upload a **text-based PDF** (zero-dependency extractor in `server/lib/pdftext.js`) or upload a **photo** (PNG / JPG / WEBP / BMP; Windows built-in OCR via `server/lib/ocr.ps1`, `POST /api/documents/ocr`); fields (type, vendor, ref, date, net, VAT, total, currency) are extracted, editable, saved to a table and exportable as CSV. OCR reads multi-label totals lines (`Net … VAT … Total …`) and mid-line invoice refs.
+- **Booking page (`/book`):** customers pick an open slot from your booking hours/days/slot length/minimum notice, choose a service, and confirm. Race-safe against double-booking; creates a booked lead, notification, draft, `.ics` download (`/api/book/ics/<leadId>`) and Google Calendar link.
+- **Website enquiry form (`/enquiry`):** embeddable (`frame-ancestors *`), honeypot + rate limit (8 per 10 min per IP), `POST /api/intake`.
+- **Realtime:** Server-Sent Events (`GET /api/events`, heartbeat 25s) refresh open dashboards instantly with a toast, desktop notification, sound ping and tab-title flash.
+- **Alerts:** in-app bell, browser desktop notifications, **PWA + Web Push** (zero-dependency VAPID + aes128gcm in `server/lib/webpush.js`, manifest + service worker), optional **Twilio SMS**, and an **outbound webhook** (Zapier / Make / n8n) that fires JSON on every notification. Only real events ping: leads, bookings, new reviews, lead booked, quote accepted / declined.
+- **Setup wizard & trade presets:** brand-new installs get a 5-step wizard (trade -> business details -> services & prices -> review link & booking hours -> done). Presets for Plumber, Electrician and Handyman fill voice, rules, review link and price list (`POST /api/settings/preset`, `PUT /api/catalogue`). Re-run it any time from Settings -> Setup wizard.
+- **Staff accounts & roles:** owner adds staff / manager logins under Admin -> Staff accounts & roles (`/api/staff`). Roles: **staff** (use the modules; no settings/integrations/staff/backups), **manager** (also settings + sync), **owner** (everything, including staff, backups and credentials). Passwords are scrypt-hashed; pausing or deleting a login kills its sessions.
+- **Backups:** automatic backup on boot and every `BACKUP_HOURS` into `DATA_DIR/backups/store-YYYYMMDDHHMMSS.json` (last 14 kept). Admin -> Backups: Backup now, Download, Restore (`/api/backup/now|list|restore|download`, owner only). Restoring keeps the current owner login.
+- **History:** activity log of approvals, status changes, review requests, quote follow-ups, saved documents and more; survives item deletion.
+
+## Pages
+
+| Path | Purpose |
+| --- | --- |
+| `/` | Landing page (pricing, modules, pilot agreement link, privacy link) |
+| `/demo` | Public interactive demo (plumber preset, separate temp store, never touches real data) |
+| `/app` | Dashboard (owner login required once an account exists) |
+| `/login` | First-run account setup or sign-in |
+| `/enquiry`, `/book` | Public customer form and booking page (embeddable) |
+| `/quote/<id>` | Printable quote |
+| `/privacy`, `/pilot` | Plain-English privacy note and one-page pilot agreement |
+
+## Security
+
+- Owner login with HttpOnly, SameSite=Lax, HMAC-signed session cookies (30 days, versioned per user so logout / password change invalidates old cookies). `/app` redirects to `/login` and every `/api/*` route except the public ones (health, auth, public-info, intake, book, book/ics, webhooks) returns 401 without a session.
+- First-run `/api/auth/setup` requires `SETUP_TOKEN` whenever the server is not on loopback (auto-generated and printed in the log if unset).
+- Role enforcement server-side (`ownerOnly`, `adminOnly`); cross-origin non-GET API calls are rejected by an Origin check.
+- Rate limits keyed by client (proxy headers trusted on loopback / `TRUST_PROXY`): website enquiries, bookings, login attempts, webhooks.
+- Webhooks verify signatures: WhatsApp Cloud API and Meta (Instagram / Facebook) require `X-Hub-Signature-256` HMAC with the saved App Secret.
+- Security headers: CSP (`frame-ancestors *` only for `/enquiry` and `/book`), `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options: DENY`, HSTS behind HTTPS.
+- Secrets (AI key, Gmail client secret and OAuth tokens) are stored only in `store.json` under `DATA_DIR` and never returned by the API. `server/data/` is git-ignored — never share, zip or commit it.
+- Demo mode uses a separate temporary store per visitor (cookie `lhq_demo_sid`, `x-lhq-demo: 1` or `?demo=1` for scripts) and never reads or writes the real workspace. Demo stores reset when `/demo` is opened again and are evicted after 40 visitors.
+
+## Deploying online
+
+See `deploy.md` (Render blueprint `render.yaml`, `Dockerfile`, `.env.example`, VPS steps, post-deploy checklist). `package.json` has `npm start` / `npm test` and no dependencies.
+
+## Included replies vs AI-written replies
+
+- **Included smart replies** (default, zero key): complete template replies for every module, shaped by tone, house rules, sign-off and business details. Nothing leaves the server.
+- **AI-written replies** (optional, Settings -> Advanced): paste your own Gemini API key. Only the item being answered plus business name, tone, sign-off and house rules are sent to Google's Gemini API. If the AI errors or is rate-limited, smart replies step in automatically.
+
+## Honest limits (v1)
+
+- Gmail, enquiry form, booking, quotes, calendar (Google Calendar sync), staff roles, backups, PDF document extraction, phone push and the Gmail review bridge work today.
+- Direct Google Business Profile sync / posting is fully coded but needs Google to approve Business Profile API access for the Cloud project.
+- WhatsApp, Instagram and Facebook message intake need a Meta app (app review for IG/FB); quick links work without setup.
+- SMS alerts need your own paid Twilio account. Photo OCR for documents needs Windows on the server (built-in OCR); text PDFs and pasting work on every platform.
+- Public forms, booking page and phone push need the app hosted online (HTTPS) to reach customers.
+
+## Files
+
+```
+server/server.js          HTTP server + API for all modules
+server/lib/store.js       JSON file store, seed data, backups, presets hook, catalogue
+server/lib/presets.js     Trade presets (plumber / electrician / handyman) + demo samples
+server/lib/reply.js       Shared Gemini helper + review templates
+server/lib/emails.js      Email classification + reply templates/prompts
+server/lib/leads.js       Temperature scoring + lead reply/follow-up templates/prompts
+server/lib/quotes.js      Quote builder + printable quote document
+server/lib/documents.js   Invoice/receipt/enquiry extraction + AI JSON parsing
+server/lib/pdftext.js     Zero-dependency PDF text extractor (text-based PDFs)
+server/lib/ocr.ps1        Windows built-in OCR for document photos (called by /api/documents/ocr)
+server/lib/gmail.js       Gmail OAuth2 + REST API client
+server/lib/gcal.js        Google Calendar API helper
+server/lib/gbp.js         Google Business Profile (reviews) API helper
+server/lib/auth.js        Password hashing + signed session cookies
+server/lib/booking.js     Booking slots, .ics and Google Calendar links
+server/lib/webpush.js     Zero-dependency VAPID + aes128gcm Web Push
+public/index.html         Landing page
+public/app.html           Dashboard (Today, Reviews, Emails, Leads, Quotes, Calendar, Documents, History, Settings, Admin)
+public/enquiry.html       Public website enquiry form (/enquiry, embeddable)
+public/book.html          Public online booking page (/book, embeddable)
+public/login.html         Sign in / first-run account setup (/login)
+public/privacy.html       Privacy note (/privacy)
+public/pilot.html         Pilot agreement (/pilot)
+public/manifest.webmanifest + sw.js + icon-192.png + icon-512.png   PWA + push service worker
+tests/api.test.mjs        Review + shared tests
+tests/modules.test.mjs    Unit + API tests for the other modules
+package.json              npm start / npm test (no dependencies)
+Dockerfile, render.yaml, .env.example, deploy.md   Hosting prep
+start.cmd                 Windows launcher
+```
+
+## Tests
+
+```
+node --test tests/api.test.mjs tests/modules.test.mjs
+```

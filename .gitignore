@@ -1,0 +1,2 @@
+# Runtime data: holds the saved AI key, Gmail OAuth client secret/tokens and synced emails.
+server/data/

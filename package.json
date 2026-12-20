@@ -1,0 +1,14 @@
+{
+  "name": "lilanhq",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LilanHQ - all-in-one AI business manager (Gmail replies, reviews, leads, booking, quotes, documents). Zero dependencies.",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node --test tests/api.test.mjs tests/modules.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Send an enquiry</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2322335f'/%3E%3Cstop offset='.55' stop-color='%230e1a36'/%3E%3Cstop offset='1' stop-color='%23070d1c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='60' height='60' rx='19' fill='url(%23g)'/%3E%3Cpath d='M21.5 17.5v24.9c0 2.6 2.1 4.6 4.6 4.6h17.4' fill='none' stroke='white' stroke-width='7.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='43.6' cy='19.6' r='5.5' fill='%23ffb224'/%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --font: "Inter", "Segoe UI Variable Display", "Segoe UI", ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --bg: #f4f3ef; --ink: #0b1322; --ink-2: #27324a; --muted: #606b82; --faint: #8a94a9;
+    --line: rgba(15, 28, 56, .10); --line-strong: rgba(15, 28, 56, .19);
+    --card: #ffffff; --accent: #2563eb; --accent-ink: #1d4ed8; --accent-soft: rgba(37, 99, 235, .09);
+    --green: #16a34a; --green-soft: rgba(22, 163, 74, .12);
+    --red: #b91c1c; --red-soft: rgba(185, 28, 28, .08);
+    --shadow: 0 1px 2px rgba(15, 30, 60, .04), 0 18px 40px -18px rgba(23, 48, 96, .20);
+  }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: var(--font); background: var(--bg); color: var(--ink); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 28px 16px; -webkit-font-smoothing: antialiased; }
+  .wrap { width: 100%; max-width: 480px; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; letter-spacing: -.025em; margin-bottom: 16px; padding: 0 4px; }
+  .brand .mark { width: 28px; height: 28px; flex: none; }
+  .brand .mark svg { width: 100%; height: 100%; display: block; }
+  .brand .hq { background: var(--ink); color: #fff; font-size: 9px; font-weight: 800; letter-spacing: .06em; padding: 3px 5.5px; border-radius: 5.5px; margin-left: 2px; display: inline-block; line-height: 1; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); padding: 28px 26px; }
+  .eyebrow { font-family: ui-monospace, Consolas, monospace; font-size: 9.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+  h1 { margin: 8px 0 0; font-size: 27px; font-weight: 800; letter-spacing: -.04em; line-height: 1.08; }
+  .sub { margin: 10px 0 22px; font-size: 14px; line-height: 1.55; color: var(--muted); }
+  .field { margin-bottom: 15px; }
+  label { display: block; font-size: 12px; font-weight: 650; color: var(--ink-2); margin-bottom: 6px; letter-spacing: -.005em; }
+  input, textarea { width: 100%; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--bg); color: var(--ink); padding: 12px 14px; font-family: inherit; font-size: 16px; line-height: 1.5; outline: none; transition: border-color .2s, box-shadow .2s; }
+  input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  textarea { min-height: 120px; resize: vertical; }
+  .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .btn { width: 100%; height: 48px; border: none; border-radius: 999px; background: var(--ink); color: #fff; font-family: inherit; font-size: 14.5px; font-weight: 650; cursor: pointer; margin-top: 4px; transition: opacity .2s; }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .err { margin: 12px 0 0; font-size: 13px; color: var(--red); background: var(--red-soft); border-radius: 10px; padding: 10px 12px; display: none; line-height: 1.45; }
+  .err.show { display: block; }
+  .fine { margin: 14px 0 0; font-size: 11.5px; color: var(--faint); text-align: center; line-height: 1.5; }
+  .done { display: none; text-align: center; padding: 18px 4px 8px; }
+  .done.show { display: block; }
+  .done .tick { width: 52px; height: 52px; border-radius: 50%; background: var(--green-soft); color: var(--green); display: grid; place-items: center; margin: 0 auto 16px; }
+  .done .tick svg { width: 24px; height: 24px; }
+  .done h2 { margin: 0 0 8px; font-size: 22px; font-weight: 800; letter-spacing: -.035em; }
+  .done p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--muted); }
+  body.embed { padding: 10px; background: transparent; align-items: flex-start; }
+  body.embed .brand { display: none; }
+  body.embed .card { box-shadow: none; padding: 22px 20px; }
+  @media (max-width: 420px) { .card { padding: 22px 18px; } h1 { font-size: 24px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <span class="mark" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><defs><linearGradient id="lhq-tile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22335f"/><stop offset=".55" stop-color="#0e1a36"/><stop offset="1" stop-color="#070d1c"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="19" fill="url(#lhq-tile)"/><path d="M21.5 17.5v24.9c0 2.6 2.1 4.6 4.6 4.6h17.4" stroke="#fff" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="43.6" cy="19.6" r="5.5" fill="#ffb224"/></svg></span>
+    <span>Lilan<b class="hq">HQ</b></span>
+  </div>
+  <div class="card">
+    <div id="formView">
+      <div class="eyebrow">Enquiry form</div>
+      <h1 id="formTitle">How can we help?</h1>
+      <p class="sub" id="formSub">Send us a message and we&rsquo;ll get back to you as soon as we can.</p>
+      <form id="enquiryForm" novalidate>
+        <div class="field">
+          <label for="f-name">Your name</label>
+          <input id="f-name" name="name" type="text" maxlength="60" autocomplete="name" placeholder="e.g. Emma Wilson" required>
+        </div>
+        <div class="field">
+          <label for="f-contact">Phone or email</label>
+          <input id="f-contact" name="contact" type="text" maxlength="120" autocomplete="email" placeholder="e.g. 07700 900123 or you@email.com" required>
+        </div>
+        <div class="field">
+          <label for="f-message">How can we help?</label>
+          <textarea id="f-message" name="message" maxlength="1500" placeholder="Tell us what you need, and when suits you..." required></textarea>
+        </div>
+        <div class="hp" aria-hidden="true">
+          <label for="f-company">Company</label>
+          <input id="f-company" name="company" type="text" tabindex="-1" autocomplete="off">
+        </div>
+        <button class="btn" id="sendBtn" type="submit">Send enquiry</button>
+        <p class="err" id="formErr" role="alert"></p>
+        <p class="fine">We only use these details to reply to your enquiry.</p>
+      </form>
+    </div>
+    <div class="done" id="doneView" role="status">
+      <div class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></div>
+      <h2 id="doneTitle">Thanks &mdash; we&rsquo;ve got your message.</h2>
+      <p id="doneText">We&rsquo;ll get back to you as soon as we can.</p>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  if (params.get('embed') === '1') document.body.classList.add('embed');
+  var business = '';
+  fetch('/api/public-info').then(function (r) { return r.json(); }).then(function (info) {
+    if (!info || !info.businessName) return;
+    business = info.businessName;
+    document.title = 'Send an enquiry - ' + business;
+    document.getElementById('formTitle').textContent = 'How can we help at ' + business + '?';
+  }).catch(function () {});
+
+  var form = document.getElementById('enquiryForm');
+  var btn = document.getElementById('sendBtn');
+  var errEl = document.getElementById('formErr');
+  function showErr(msg) { errEl.textContent = msg; errEl.classList.add('show'); }
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    errEl.classList.remove('show');
+    var name = document.getElementById('f-name').value.trim();
+    var contact = document.getElementById('f-contact').value.trim();
+    var message = document.getElementById('f-message').value.trim();
+    var company = document.getElementById('f-company').value;
+    if (!name) { showErr('Please enter your name.'); document.getElementById('f-name').focus(); return; }
+    if (contact.length < 3) { showErr('Please enter a phone number or email so we can reply.'); document.getElementById('f-contact').focus(); return; }
+    if (message.length < 2) { showErr('Please tell us how we can help.'); document.getElementById('f-message').focus(); return; }
+    btn.disabled = true; btn.textContent = 'Sending...';
+    fetch('/api/intake', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: name, contact: contact, message: message, company: company })
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) { return { ok: res.ok, data: data }; });
+    }).then(function (r) {
+      if (!r.ok) throw new Error((r.data && r.data.error) || 'Something went wrong. Please try again.');
+      document.getElementById('formView').style.display = 'none';
+      document.getElementById('doneTitle').textContent = 'Thanks, ' + name + ' \u2014 we\u2019ve got your message.';
+      document.getElementById('doneText').textContent = (business ? business + ' will' : 'We\u2019ll') + ' get back to you as soon as we can.';
+      document.getElementById('doneView').classList.add('show');
+    }).catch(function (e) {
+      btn.disabled = false; btn.textContent = 'Send enquiry';
+      showErr(e && e.message ? e.message : 'Something went wrong. Please try again.');
+    });
+  });
+})();
+</script>
+</body>
+</html>

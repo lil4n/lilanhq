@@ -1,0 +1,16 @@
+{
+  "name": "LilanHQ",
+  "short_name": "LilanHQ",
+  "description": "All-in-one AI business manager: Gmail replies, reviews, leads, quotes, documents.",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4f3ef",
+  "theme_color": "#0b1426",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

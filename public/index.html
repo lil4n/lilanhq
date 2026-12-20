@@ -1,0 +1,620 @@
+﻿<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LilanHQ - All-in-one AI business manager for small businesses</title>
+<meta name="description" content="LilanHQ is the all-in-one AI business manager for small businesses: Gmail replies, Google review replies, leads, quotes and documents in one dashboard. Nothing goes out without your approval.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2322335f'/%3E%3Cstop offset='.55' stop-color='%230e1a36'/%3E%3Cstop offset='1' stop-color='%23070d1c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='60' height='60' rx='19' fill='url(%23g)'/%3E%3Cpath d='M21.5 17.5v24.9c0 2.6 2.1 4.6 4.6 4.6h17.4' fill='none' stroke='white' stroke-width='7.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='43.6' cy='19.6' r='5.5' fill='%23ffb224'/%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: light;
+    --font: "Inter", "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --mono: "JetBrains Mono", "Cascadia Mono", "SF Mono", Consolas, ui-monospace, monospace;
+    --bg: #f4f3ef;
+    --ink: #0b1322;
+    --ink-2: #27324a;
+    --muted: #606b82;
+    --muted-2: #7f8aa3;
+    --faint: #8a94a9;
+    --line: rgba(15, 28, 56, .10);
+    --line-strong: rgba(15, 28, 56, .19);
+    --grid: rgba(30, 58, 110, .06);
+    --card: rgba(255, 255, 255, .62);
+    --inset: rgba(17, 34, 68, .04);
+    --glass: rgba(247, 247, 250, .80);
+    --pill: #0b1426;
+    --pill-ink: #f5f8ff;
+    --chip-bg: rgba(255, 255, 255, .55);
+    --nav-active: rgba(37, 99, 235, .09);
+    --shadow: 0 1px 2px rgba(15, 30, 60, .04), 0 18px 40px -18px rgba(23, 48, 96, .20);
+    --accent: #2563eb;
+    --accent-ink: #1d4ed8;
+    --accent-soft: rgba(37, 99, 235, .09);
+    --accent-line: rgba(37, 99, 235, .30);
+    --green: #16a34a;
+    --green-soft: rgba(22, 163, 74, .12);
+    --ease: cubic-bezier(.22, .75, .22, 1);
+  }
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #050912;
+    --ink: #f2f5fc;
+    --ink-2: #d3dbec;
+    --muted: #98a4bd;
+    --muted-2: #74819c;
+    --faint: #69758f;
+    --line: rgba(150, 175, 255, .10);
+    --line-strong: rgba(150, 175, 255, .20);
+    --grid: rgba(120, 150, 255, .05);
+    --card: rgba(15, 23, 42, .62);
+    --inset: rgba(150, 175, 255, .05);
+    --glass: rgba(8, 13, 25, .78);
+    --pill: #f2f5fc;
+    --pill-ink: #070c18;
+    --chip-bg: rgba(150, 175, 255, .07);
+    --nav-active: rgba(96, 165, 250, .14);
+    --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 18px 40px -18px rgba(0, 0, 0, .65);
+    --accent: #60a5fa;
+    --accent-ink: #93c5fd;
+    --accent-soft: rgba(96, 165, 250, .13);
+    --accent-line: rgba(96, 165, 250, .35);
+    --green: #4ade80;
+    --green-soft: rgba(74, 222, 128, .12);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+    min-height: 100vh;
+  }
+  body, .nav-inner, .btn, .bento-card, .step, .plan, .site-footer, .icon-btn, .nav-btn, .preview-card, .mini-card, .trust-item, .chip {
+    transition: background-color .35s var(--ease), border-color .35s var(--ease), color .35s var(--ease), box-shadow .35s var(--ease);
+  }
+  a { color: inherit; }
+  button { color: inherit; font-family: inherit; }
+  ::selection { background: var(--ink); color: var(--bg); }
+  .bg-grid {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 96px 96px;
+    background-position: center top;
+  }
+  .container { width: min(100% - 48px, 1140px); margin-inline: auto; position: relative; z-index: 1; }
+
+  /* NAV */
+  .nav { position: fixed; top: 18px; left: 0; right: 0; z-index: 60; display: flex; justify-content: center; padding: 0 16px; }
+  .nav-inner {
+    width: min(100%, 1200px); height: 58px; padding: 0 8px 0 20px;
+    display: flex; align-items: center; gap: 4px;
+    border-radius: 999px; border: 1px solid var(--line);
+    background: var(--glass); backdrop-filter: blur(20px) saturate(1.25); -webkit-backdrop-filter: blur(20px) saturate(1.25);
+    box-shadow: var(--shadow);
+  }
+  .brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 700; font-size: 17.5px; letter-spacing: -.025em; color: var(--ink); margin-right: 18px; white-space: nowrap; }
+  .brand .mark { width: 30px; height: 30px; flex: none; display: grid; place-items: center; }
+  .brand .mark svg { width: 100%; height: 100%; display: block; }
+  .brand .hq, .foot-brand .hq { background: var(--ink); color: var(--bg); font-size: 9.5px; font-weight: 800; letter-spacing: .06em; padding: 3.5px 6px; border-radius: 6px; margin-left: 2px; display: inline-block; line-height: 1; }
+  html[data-theme="dark"] .brand .hq, html[data-theme="dark"] .foot-brand .hq { background: transparent; border: 1px solid rgba(255, 255, 255, .28); color: #fff; padding: 2.5px 5px; }
+  .nav-links { display: flex; align-items: center; gap: 2px; }
+  .nav-link { position: relative; height: 38px; padding: 0 15px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 14px; font-weight: 500; letter-spacing: -.005em; color: var(--muted); text-decoration: none; transition: color .2s, background-color .2s; white-space: nowrap; }
+  .nav-link:hover { color: var(--ink); }
+  .nav-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .icon-btn { width: 38px; height: 38px; border-radius: 999px; border: 1px solid transparent; background: transparent; display: grid; place-items: center; cursor: pointer; color: var(--muted); padding: 0; }
+  .icon-btn:hover { background: var(--nav-active); color: var(--ink); }
+  .icon-btn svg { width: 17px; height: 17px; }
+  .icon-sun { display: none; }
+  html[data-theme="dark"] .icon-sun { display: block; }
+  html[data-theme="dark"] .icon-moon { display: none; }
+  .nav-btn { height: 38px; padding: 0 18px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 13.5px; font-weight: 600; letter-spacing: -.005em; text-decoration: none; white-space: nowrap; background: var(--pill); color: var(--pill-ink); border: 1px solid transparent; }
+  .nav-btn:hover { opacity: .9; }
+
+  /* BUTTONS */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; height: 50px; padding: 0 27px; border-radius: 999px; border: 1px solid transparent; font-size: 15px; font-weight: 600; letter-spacing: -.01em; text-decoration: none; cursor: pointer; white-space: nowrap; transition: transform .25s var(--ease), background-color .25s, border-color .25s, box-shadow .25s, opacity .25s; }
+  .btn-solid { background: var(--pill); color: var(--pill-ink); box-shadow: 0 1px 2px rgba(0,0,0,.10), 0 12px 26px -14px rgba(0,0,0,.45); }
+  .btn-solid:hover { transform: translateY(-1px); }
+  .btn-ghost { background: transparent; color: var(--ink); border-color: var(--line-strong); }
+  .btn-ghost:hover { background: var(--chip-bg); }
+  .btn .arrow { display: inline-block; transition: transform .25s var(--ease); }
+  .btn:hover .arrow { transform: translateX(3px); }
+
+  /* HERO */
+  .hero { padding-top: 150px; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 48px; align-items: center; }
+  .hero-kicker { display: inline-flex; align-items: center; gap: 9px; min-height: 32px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--chip-bg); font-size: 12.5px; font-weight: 550; color: var(--ink-2); letter-spacing: -.005em; }
+  .hero-kicker i { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px var(--green-soft); flex: none; }
+  .hero h1 { margin: 22px 0 0; font-weight: 800; font-size: clamp(44px, 6.4vw, 84px); line-height: .98; letter-spacing: -.055em; }
+  .hero h1 .grey { color: var(--muted-2); display: block; }
+  .hero-sub { margin: 22px 0 0; max-width: 48ch; font-size: 17px; line-height: 1.62; letter-spacing: -.008em; color: var(--muted); }
+  .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+  .hero-note { margin-top: 18px; font-size: 12.5px; color: var(--muted-2); letter-spacing: -.003em; line-height: 1.55; }
+  .hero-note b { color: var(--ink-2); font-weight: 600; }
+
+  /* HERO PREVIEW */
+  .hero-visual { position: relative; min-height: 430px; }
+  .preview-card { position: relative; z-index: 2; border: 1px solid var(--line); border-radius: 22px; background: var(--card); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: var(--shadow); padding: 22px; }
+  .pc-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+  .pc-label { font-family: var(--mono); font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--faint); }
+  .pc-badge { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--green-soft); color: var(--green); font-size: 11px; font-weight: 650; letter-spacing: .01em; }
+  .pc-badge i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+  .pc-reviewer { display: flex; align-items: center; gap: 11px; }
+  .avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); display: grid; place-items: center; font-size: 13px; font-weight: 700; flex: none; }
+  .pc-name { font-size: 14px; font-weight: 650; letter-spacing: -.015em; }
+  .stars { color: #f59e0b; font-size: 13px; letter-spacing: 1px; line-height: 1.3; }
+  .stars .off { color: var(--line-strong); }
+  .pc-text { margin: 12px 0 0; font-size: 13.5px; line-height: 1.55; color: var(--ink-2); letter-spacing: -.003em; }
+  .pc-divider { height: 1px; background: var(--line); margin: 18px 0 16px; }
+  .pc-draft { border: 1px solid var(--line); border-radius: 14px; background: var(--inset); padding: 14px 15px; }
+  .pc-draft-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .pc-draft-title { font-family: var(--mono); font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--faint); }
+  .pc-draft p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--ink-2); letter-spacing: -.003em; }
+  .pc-actions { display: flex; align-items: center; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .pill-btn { height: 38px; padding: 0 18px; border-radius: 999px; font-size: 13px; font-weight: 600; border: 1px solid transparent; cursor: default; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .pill-btn.primary { background: var(--pill); color: var(--pill-ink); }
+  .pill-btn.ghost { border-color: var(--line-strong); color: var(--ink); background: transparent; }
+  .pc-meta { margin-left: auto; font-family: var(--mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+  .pq-list { display: flex; flex-direction: column; gap: 8px; }
+  .pq-row { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); padding: 10px 12px; }
+  .pq-row .avatar { width: 32px; height: 32px; font-size: 11.5px; }
+  .pq-main { min-width: 0; flex: 1; overflow: hidden; }
+  .pq-title { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 650; letter-spacing: -.012em; white-space: nowrap; overflow: hidden; }
+  .pq-src { font-family: var(--mono); font-size: 8px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); background: var(--inset); border: 1px solid var(--line); border-radius: 999px; padding: 2px 6px; flex: none; font-weight: 600; }
+  .pq-src.pq-hot { color: #b91c1c; background: rgba(185, 28, 28, .08); border-color: rgba(185, 28, 28, .18); }
+  .pq-sub { margin-top: 1px; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pq-stars { color: #f59e0b; letter-spacing: .5px; }
+  .pq-stars .off { color: var(--line-strong); }
+  .pq-state { flex: none; font-size: 10.5px; font-weight: 650; color: var(--green); background: var(--green-soft); border-radius: 999px; padding: 4px 8px; white-space: nowrap; }
+  .pq-state.pq-draft { color: #b45309; background: rgba(217, 119, 6, .13); }
+  .mini-card { position: absolute; z-index: 3; display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: var(--shadow); padding: 11px 14px; font-size: 12.5px; font-weight: 600; letter-spacing: -.01em; }
+  .mini-card small { display: block; font-weight: 500; font-size: 11px; color: var(--muted); margin-top: 1px; letter-spacing: -.002em; }
+  .mini-card .dot { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; flex: none; }
+  .mini-card .dot svg { width: 14px; height: 14px; }
+  .mini-a { right: -12px; top: -56px; }
+  .mini-a .dot { background: var(--accent-soft); color: var(--accent-ink); }
+  .mini-b { left: -20px; bottom: -26px; }
+  .mini-b .dot { background: var(--green-soft); color: var(--green); }
+
+  /* TRUST STRIP */
+  .trust { margin-top: 84px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .trust-item { display: flex; align-items: flex-start; gap: 12px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+  .trust-item .tick { width: 24px; height: 24px; border-radius: 8px; background: var(--green-soft); color: var(--green); display: grid; place-items: center; flex: none; margin-top: 1px; }
+  .trust-item .tick svg { width: 13px; height: 13px; }
+  .trust-item b { display: block; font-size: 13.5px; font-weight: 650; letter-spacing: -.015em; }
+  .trust-item span { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+
+  /* SECTIONS */
+  section.block { padding-top: 112px; }
+  .eyebrow-sm { font-family: var(--mono); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--faint); }
+  .section-title { margin: 14px 0 0; font-weight: 800; font-size: clamp(34px, 4.2vw, 58px); line-height: 1.04; letter-spacing: -.05em; }
+  .section-title span { display: block; }
+  .section-title .l2 { color: var(--muted-2); }
+  .bento-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 28px; margin-bottom: 38px; flex-wrap: wrap; }
+  .bento-lead { margin: 0 0 6px; max-width: 40ch; font-size: 15px; line-height: 1.66; letter-spacing: -.005em; color: var(--muted); }
+  .bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+  .bento-card { border: 1px solid var(--line); border-radius: 20px; background: var(--card); padding: 22px 24px 24px; display: flex; flex-direction: column; min-width: 0; min-height: 248px; }
+  .bento-card:hover { border-color: var(--line-strong); }
+  .span4 { grid-column: span 4; }
+  .bc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 20px; }
+  .bc-tag { font-family: var(--mono); font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--faint); white-space: nowrap; }
+  .feat-icon { width: 36px; height: 36px; border-radius: 11px; border: 1px solid var(--line-strong); background: var(--chip-bg); display: grid; place-items: center; color: var(--ink); flex: none; }
+  .feat-icon svg { width: 17px; height: 17px; }
+  .bento-card h3 { margin: 0 0 8px; font-size: 19px; font-weight: 650; letter-spacing: -.024em; line-height: 1.25; }
+  .bento-card p { margin: 0; font-size: 14px; line-height: 1.58; letter-spacing: -.003em; color: var(--muted); }
+  .bc-foot { margin-top: auto; padding-top: 18px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--chip-bg); font-size: 11px; font-weight: 550; letter-spacing: -.005em; color: var(--ink); }
+  .chip i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); flex: none; }
+
+  /* STEPS */
+  .steps-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin-top: 44px; }
+  .step { border-top: 1px solid var(--ink); padding-top: 18px; }
+  .step-num { font-family: var(--mono); font-size: 10.5px; letter-spacing: .14em; color: var(--faint); }
+  .step h3 { margin: 24px 0 9px; font-size: 20px; font-weight: 650; letter-spacing: -.024em; }
+  .step p { margin: 0; font-size: 14.5px; line-height: 1.62; letter-spacing: -.004em; color: var(--muted); max-width: 34ch; }
+
+  /* PRICING */
+  .pricing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 40px; }
+  .pricing-note { margin: 20px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--muted); max-width: 92ch; }
+  .pricing-note b { color: var(--ink-2); font-weight: 600; }
+  .pilot-wrap { max-width: 760px; margin: 40px 0 0; }
+  .pilot-card .plan-desc { min-height: 0; font-size: 14px; line-height: 1.6; }
+  .pilot-card .plan-list { margin-top: 16px; }
+  .pilot-card .btn { margin-top: 6px; }
+  .plan { border: 1px solid var(--line); border-radius: 22px; background: var(--card); padding: 26px 24px; display: flex; flex-direction: column; min-width: 0; }
+  .plan.featured { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .plan-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 26px; }
+  .plan-name { font-size: 13px; font-weight: 650; letter-spacing: -.01em; }
+  .plan-flag { font-family: var(--mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-ink); background: var(--accent-soft); border-radius: 999px; padding: 5px 10px; white-space: nowrap; }
+  .plan-price { margin-top: 18px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .plan-price b { font-size: 40px; font-weight: 800; letter-spacing: -.05em; line-height: 1; }
+  .plan-price span { font-size: 12.5px; color: var(--muted); }
+  .plan-desc { margin: 12px 0 0; font-size: 13px; line-height: 1.55; color: var(--muted); min-height: 40px; }
+  .plan-list { list-style: none; margin: 18px 0 22px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .plan-list li { display: flex; align-items: flex-start; gap: 9px; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+  .plan-list svg { width: 15px; height: 15px; color: var(--green); flex: none; margin-top: 2px; }
+  .plan .btn { margin-top: auto; width: 100%; height: 44px; font-size: 13.5px; }
+
+  /* FOOTER */
+  .site-footer { position: relative; z-index: 2; border-top: 1px solid var(--line); margin-top: 110px; }
+  .foot-inner { min-height: 78px; display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 12.5px; color: var(--muted); flex-wrap: wrap; padding: 16px 0; }
+  .foot-brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 650; color: var(--ink); text-decoration: none; }
+  .foot-brand .mark { width: 22px; height: 22px; flex: none; display: grid; place-items: center; }
+  .foot-brand .mark svg { width: 100%; height: 100%; display: block; }
+  .foot-brand .hq { font-size: 8.5px; }
+  .foot-links { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+  .foot-links a { color: var(--muted); text-decoration: none; }
+  .foot-links a:hover { color: var(--ink); }
+  .foot-note { font-family: var(--mono); font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+
+  @keyframes fade-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  .reveal { animation: fade-up .8s var(--ease) both; }
+  .reveal.d1 { animation-delay: .08s; }
+
+  .video-frame { max-width: 900px; border-radius: 20px; overflow: hidden; border: 1px solid var(--line); box-shadow: var(--shadow); background: #0b1426; }
+  .video-frame video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; background: #0b1426; }
+  .demo-video-lead { margin: 14px 0 24px; max-width: 70ch; font-size: 15.5px; line-height: 1.6; color: var(--muted); }
+  .video-cta { margin-top: 20px; }
+  .faq { max-width: 840px; margin-top: 28px; display: grid; gap: 10px; }
+  .faq details { border: 1px solid var(--line); border-radius: 14px; background: var(--card); padding: 0 18px; }
+  .faq summary { cursor: pointer; list-style: none; padding: 16px 0; font-size: 15px; font-weight: 650; color: var(--ink); display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: '+'; font-size: 20px; font-weight: 500; color: var(--muted); line-height: 1; }
+  .faq details[open] summary::after { content: '\2013'; }
+  .faq details p { margin: 0 0 16px; font-size: 14px; line-height: 1.65; color: var(--muted); max-width: 70ch; }
+
+  @media (max-width: 960px) {
+    .hero { grid-template-columns: minmax(0, 1fr); padding-top: 130px; gap: 40px; }
+    .hero-visual { max-width: 560px; }
+    .span4 { grid-column: span 12; }
+    .bento-card { min-height: 0; }
+    .trust { grid-template-columns: 1fr; }
+    .steps-grid { grid-template-columns: 1fr; gap: 28px; }
+    .pricing-grid { grid-template-columns: 1fr; }
+    .plan-desc { min-height: 0; }
+  }
+  @media (max-width: 640px) {
+    .container { width: min(100% - 32px, 1140px); }
+    .nav { top: 10px; padding: 0 10px; }
+    .nav-inner { height: 52px; padding: 0 6px 0 14px; }
+    .nav-links { display: none; }
+    .brand { font-size: 15.5px; margin-right: 0; }
+    .nav-btn { height: 36px; padding: 0 14px; font-size: 12.5px; }
+    .hero { padding-top: 108px; }
+    .hero h1 { font-size: clamp(40px, 12.4vw, 58px); }
+    .hero-sub { font-size: 15.5px; }
+    .hero-visual { padding-top: 64px; }
+    .mini-a { top: 0; }
+    .cta-row .btn { flex: 1 1 auto; }
+    .hero-visual { min-height: 0; padding-top: 46px; padding-bottom: 26px; }
+    .mini-a { right: 0; top: 0; }
+    .mini-b { left: 0; bottom: -14px; }
+    .preview-card { padding: 18px; }
+    .pc-actions { flex-wrap: wrap; }
+    .pc-meta { width: 100%; margin-left: 0; }
+    section.block { padding-top: 84px; }
+    .bento-head { margin-bottom: 28px; }
+    .plan { padding: 22px; }
+  }
+  @media (max-width: 360px) {
+    .nav-inner { padding: 0 4px 0 10px; }
+    .nav-right .theme-toggle { display: none; }
+    .brand { font-size: 14.5px; gap: 6px; }
+    .brand .mark { width: 26px; height: 26px; }
+    .nav-btn { padding: 0 11px; font-size: 12px; }
+    .hero-kicker { font-size: 11.5px; }
+    .hero h1 { font-size: 38px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+    html { scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="bg-grid" aria-hidden="true"></div>
+
+<header class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="/" aria-label="LilanHQ home">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 64 64" fill="none"><defs><linearGradient id="lhq-tile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22335f"/><stop offset=".55" stop-color="#0e1a36"/><stop offset="1" stop-color="#070d1c"/></linearGradient><radialGradient id="lhq-gloss" cx=".22" cy=".08" r=".95"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><rect x="2" y="2" width="60" height="60" rx="19" fill="url(#lhq-tile)"/><rect x="2" y="2" width="60" height="60" rx="19" fill="url(#lhq-gloss)"/><rect x="2.75" y="2.75" width="58.5" height="58.5" rx="18.25" stroke="#fff" stroke-opacity=".14" stroke-width="1.5"/><path d="M21.5 17.5v24.9c0 2.6 2.1 4.6 4.6 4.6h17.4" stroke="#fff" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="43.6" cy="19.6" r="8.8" stroke="#ffb224" stroke-opacity=".32" stroke-width="1.6"/><circle cx="43.6" cy="19.6" r="5.5" fill="#ffb224"/></svg>
+      </span>
+      <span>Lilan<b class="hq">HQ</b></span>
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a class="nav-link" href="#modules">Modules</a>
+      <a class="nav-link" href="#video">Demo video</a>
+      <a class="nav-link" href="#how">How it works</a>
+      <a class="nav-link" href="#pricing">Pricing</a>
+    </nav>
+    <div class="nav-right">
+      <button class="icon-btn theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle light / dark">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/></svg>
+      </button>
+      <a class="nav-btn" href="/app">Open dashboard</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="container hero">
+    <div class="hero-copy reveal">
+      <div class="hero-kicker"><i></i>All-in-one business manager for local trades &amp; service businesses &middot; reviews &middot; Gmail &middot; leads &middot; quotes &middot; documents</div>
+      <h1>Your whole front&nbsp;desk.<span class="grey">One dashboard.</span></h1>
+      <p class="hero-sub">Built for plumbers, electricians, handymen and local service businesses. It syncs your Gmail inbox and drafts replies, writes your Google review replies, catches leads and missed calls, builds quotes and pulls invoice data into one dashboard &mdash; nothing goes out without your click.</p>
+      <div class="cta-row">
+        <a class="btn btn-solid" href="/demo"><span>Try the live demo</span><span class="arrow" aria-hidden="true">&rarr;</span></a>
+        <a class="btn btn-ghost" href="#video">Watch 45s demo</a>
+      </div>
+      <p class="hero-note"><b>No AI key needed.</b> Works out of the box with included smart replies. Optional AI-written drafts: add your own Gemini key in Settings &rarr; Advanced.</p>
+    </div>
+
+    <div class="hero-visual reveal d1" aria-hidden="true">
+      <div class="mini-card mini-a">
+        <span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg></span>
+        <span>Sample queue<small>Try it in the live demo</small></span>
+      </div>
+
+      <div class="preview-card">
+        <div class="pc-top">
+          <span class="pc-label">Today &middot; reply now</span>
+          <span class="pc-badge"><i></i>4 waiting</span>
+        </div>
+        <div class="pq-list">
+          <div class="pq-row">
+            <span class="avatar">FW</span>
+            <div class="pq-main">
+              <div class="pq-title">Fiona Walsh <span class="pq-src">Gmail</span></div>
+              <div class="pq-sub">Boiler making a banging noise &middot; Enquiry</div>
+            </div>
+            <span class="pq-state">Draft ready</span>
+          </div>
+          <div class="pq-row">
+            <span class="avatar">RB</span>
+            <div class="pq-main">
+              <div class="pq-title">Rachel Byrne <span class="pq-src">Review</span></div>
+              <div class="pq-sub"><span class="pq-stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span> &middot; Boiler died on a Sunday and they were out within the hour&hellip;</div>
+            </div>
+            <span class="pq-state">Draft ready</span>
+          </div>
+          <div class="pq-row">
+            <span class="avatar">SM</span>
+            <div class="pq-main">
+              <div class="pq-title">Sarah Mitchell <span class="pq-src pq-hot">Hot lead</span></div>
+              <div class="pq-sub">&#8220;Burst pipe under the sink and water is leaking badly&#8230;&#8221;</div>
+            </div>
+            <span class="pq-state">Draft ready</span>
+          </div>
+          <div class="pq-row">
+            <span class="avatar">EW</span>
+            <div class="pq-main">
+              <div class="pq-title">Emma Walsh <span class="pq-src">Quote</span></div>
+              <div class="pq-sub">Q-2026-0001 &middot; &euro;240.00 &middot; 2 services</div>
+            </div>
+            <span class="pq-state pq-draft">Draft</span>
+          </div>
+        </div>
+        <div class="pc-divider"></div>
+        <div class="pc-draft">
+          <div class="pc-draft-head">
+            <span class="pc-draft-title">Suggested reply &middot; Fiona</span>
+            <span class="pc-draft-title">Editable</span>
+          </div>
+          <p>Hi Fiona, thanks for getting in touch! We can take a look at your boiler this week &mdash; could you let us know which day and time suits you best?</p>
+        </div>
+        <div class="pc-actions">
+          <span class="pill-btn primary">Approve &amp; send</span>
+          <span class="pill-btn ghost">Edit</span>
+          <span class="pill-btn ghost">Skip</span>
+          <span class="pc-meta">Nothing sends until you approve</span>
+        </div>
+      </div>
+
+      <div class="mini-card mini-b">
+        <span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
+        <span>Approved &amp; sent<small>Gmail replies go out for real</small></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="container trust" aria-label="Highlights">
+    <div class="trust-item">
+      <span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
+      <div><b>All-in-one front desk</b><span>Reviews, Gmail replies, leads, quotes and paperwork share one dashboard, one voice and one history.</span></div>
+    </div>
+    <div class="trust-item">
+      <span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
+      <div><b>Approve-first, always</b><span>Every reply, follow-up and quote waits for your click. Nothing goes out on its own.</span></div>
+    </div>
+    <div class="trust-item">
+      <span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
+      <div><b>Works out of the box</b><span>Pick your trade (plumber, electrician, handyman) and your voice, rules and price list fill in. No API key, no per-reply cost.</span></div>
+    </div>
+  </section>
+
+  <section class="block container" id="video">
+    <div class="eyebrow-sm">45-second tour</div>
+    <h2 class="section-title"><span class="l1">See it work.</span><span class="l2">A plumber&rsquo;s morning in 45 seconds.</span></h2>
+    <p class="demo-video-lead">Approve a review reply, text back a missed call, send a quote follow-up, check the calendar and turn an invoice into a table &mdash; recorded straight from the live plumber demo workspace.</p>
+    <div class="video-frame">
+      <video controls preload="metadata" poster="/demo-poster.jpg" playsinline>
+        <source src="/demo.mp4" type="video/mp4">
+        Your browser cannot play the video &mdash; <a href="/demo">open the live demo instead</a>.
+      </video>
+    </div>
+    <div class="cta-row video-cta"><a class="btn btn-solid" href="/demo"><span>Open the live demo yourself</span><span class="arrow" aria-hidden="true">&rarr;</span></a></div>
+  </section>
+
+  <section class="block container" id="modules">
+    <div class="bento-head">
+      <div>
+        <div class="eyebrow-sm">The modules</div>
+        <h2 class="section-title"><span class="l1">Five modules.</span><span class="l2">One business manager.</span></h2>
+      </div>
+      <p class="bento-lead">Reviews, Gmail replies, leads, quotes and paperwork live in the same dashboard, share one voice and one history, and wait for your approval before anything goes out.</p>
+    </div>
+    <div class="bento">
+      <article class="bento-card span4">
+        <div class="bc-head">
+          <span class="feat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-4.6A8.4 8.4 0 0 1 12.5 3 8.4 8.4 0 0 1 21 11.5z"/></svg></span>
+          <span class="bc-tag">Module 01 &middot; Reviews</span>
+        </div>
+        <h3>Reviews</h3>
+        <p>Paste a Google review in &mdash; or let Google review notification emails in your Gmail turn into reviews automatically. Replies are drafted in your voice; approve and copy into Google, or connect Google Business Profile to sync reviews and post replies directly.</p>
+        <div class="bc-foot"><span class="chip"><i></i>1&ndash;5 stars</span><span class="chip"><i></i>Gmail review bridge</span><span class="chip"><i></i>Google Business Profile</span></div>
+      </article>
+      <article class="bento-card span4">
+        <div class="bc-head">
+          <span class="feat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/></svg></span>
+          <span class="bc-tag">Module 02 &middot; Gmail sync &amp; send</span>
+        </div>
+        <h3>Email Replier</h3>
+        <p>Connect your own Gmail and unread inbox emails sync in automatically &mdash; sorted into booking, quote, complaint or question, with a reply drafted in your voice. Enquiries flow straight into Leads; approved replies are sent through Gmail, opened in your mail app, or pasted in.</p>
+        <div class="bc-foot"><span class="chip"><i></i>Gmail sync &amp; send</span><span class="chip"><i></i>Auto-sorted</span><span class="chip"><i></i>Mail app</span></div>
+      </article>
+      <article class="bento-card span4">
+        <div class="bc-head">
+          <span class="feat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></span>
+          <span class="bc-tag">Module 03 &middot; Leads</span>
+        </div>
+        <h3>Lead Catcher</h3>
+        <p>Share your enquiry form and booking link on your website or Instagram bio. Enquiries and booked slots land in Leads instantly with a ping, a draft reply and a hot / warm / cold label &mdash; plus Gmail enquiries, one-tap missed-call text-backs and WhatsApp / Instagram / Facebook messages via webhooks.</p>
+        <div class="bc-foot"><span class="chip"><i></i>Booking link</span><span class="chip"><i></i>Enquiry form</span><span class="chip"><i></i>Missed-call text-back</span></div>
+      </article>
+      <article class="bento-card span4">
+        <div class="bc-head">
+          <span class="feat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg></span>
+          <span class="bc-tag">Module 04 &middot; Quotes</span>
+        </div>
+        <h3>Quote Generator</h3>
+        <p>Pick services from your price list and get a clean quote with your business details, totals and a 14-day validity &mdash; print or save it as a PDF, or open it in your email app. If it goes quiet, LilanHQ reminds you to follow up with a ready-made nudge.</p>
+        <div class="bc-foot"><span class="chip"><i></i>Price list</span><span class="chip"><i></i>Print / PDF</span><span class="chip"><i></i>Follow-up nudges</span></div>
+      </article>
+      <article class="bento-card span4">
+        <div class="bc-head">
+          <span class="feat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 10h18M9 4v16M15 4v16"/></svg></span>
+          <span class="bc-tag">Module 05 &middot; Documents</span>
+        </div>
+        <h3>Documents</h3>
+        <p>Paste an invoice, receipt or enquiry email, open a .txt file, upload a text-based PDF or snap a photo &mdash; OCR reads the text for you. The date, vendor, reference, net, VAT and total are pulled out into a clean table you can export to CSV.</p>
+        <div class="bc-foot"><span class="chip"><i></i>Paste / PDF / photo OCR</span><span class="chip"><i></i>Export CSV</span><span class="chip"><i></i>Smart extraction</span></div>
+      </article>
+      <article class="bento-card span4">
+        <div class="bc-head">
+          <span class="feat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg></span>
+          <span class="bc-tag">Shared</span>
+        </div>
+        <h3>One login, one voice, instant alerts</h3>
+        <p>Business name, tone, sign-off and house rules are set once. One owner login with staff roles protects the workspace, Today shows what needs you right now, automatic backups keep it safe, and alerts reach you in-app, by browser, phone push (installable app) or SMS.</p>
+        <div class="bc-foot"><span class="chip"><i></i>Owner login &amp; staff roles</span><span class="chip"><i></i>Auto backups</span><span class="chip"><i></i>Phone push</span></div>
+      </article>
+    </div>
+  </section>
+
+  <section class="block container" id="how">
+    <div class="eyebrow-sm">How it works</div>
+    <h2 class="section-title"><span class="l1">Three steps.</span><span class="l2">No pile left behind.</span></h2>
+    <div class="steps-grid">
+      <article class="step">
+        <div class="step-num">01</div>
+        <h3>It lands in the right place</h3>
+        <p>Connect Gmail and unread emails sync in automatically &mdash; enquiries go straight to Leads &mdash; or share your enquiry form and booking link so customers can message you or pick an open slot themselves.</p>
+      </article>
+      <article class="step">
+        <div class="step-num">02</div>
+        <h3>LilanHQ drafts or extracts</h3>
+        <p>A reply is written in your voice in seconds &mdash; even at 2am &mdash; ready for you to approve in the morning. Leads get a temperature label, quotes get totalled, documents turn into fields.</p>
+      </article>
+      <article class="step">
+        <div class="step-num">03</div>
+        <h3>You approve &mdash; then it goes out</h3>
+        <p>Nothing leaves on its own. Approved Gmail replies and Gmail leads are sent through Gmail and marked read; review replies copy into Google; quotes print or open in your mail app; documents export to CSV. Every action is logged in History.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="block container" id="pricing">
+    <div class="eyebrow-sm">Pilot offer</div>
+    <h2 class="section-title"><span class="l1">Start with a free 14-day pilot.</span><span class="l2">Keep it only if it earns its place.</span></h2>
+    <div class="pilot-wrap">
+      <article class="plan featured pilot-card">
+        <div class="plan-top">
+          <span class="plan-name">Free 14-day pilot &middot; 2&ndash;3 local businesses</span>
+          <span class="plan-flag">Open now</span>
+        </div>
+        <p class="plan-desc">I&rsquo;m looking for a few local trades and service businesses to try LilanHQ as their all-in-one front desk &mdash; reviews, Gmail, leads, quotes and paperwork. I set it up with you for free, you use it for 14 days, and you only keep going if it actually saves you time.</p>
+        <ul class="plan-list">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>Done-for-you setup: your trade preset, price list, enquiry form, booking page and Google review link</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>All five modules in one dashboard: Gmail sync &amp; send, reviews, leads with missed-call text-backs, quotes with follow-up nudges, and PDF documents</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>Phone push alerts, staff logins and automatic backups included</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>In exchange: a quick weekly check-in and, if you are happy, a short testimonial</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>After the pilot: <b>&euro;99 one-off setup + &euro;49 / month</b> solo, or <b>&euro;79 / month</b> for a team of up to 5 staff &mdash; hosting set up and managed for you, included. Founding offer for the first 3 clients: <b>&euro;29 / month for 3 months</b>.</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>Cancel any time &mdash; no lock-in</li>
+        </ul>
+        <a class="btn btn-solid" href="/demo"><span>Try the live plumber demo</span><span class="arrow" aria-hidden="true">&rarr;</span></a>
+        <p class="fine" style="margin-top:12px">Want the pilot? Read the one-page <a href="/pilot">pilot agreement</a> and email <a href="mailto:lilanlibert2012@gmail.com">lilanlibert2012@gmail.com</a>.</p>
+      </article>
+    </div>
+    <p class="pricing-note"><b>Honest limits of v1:</b> Gmail, the website enquiry form, the booking page, quotes, staff logins, backups and phone push (installed as an app over HTTPS or localhost) work today. Reviews arrive through the Gmail review-notification bridge or by pasting; direct Google Business Profile sync and posting needs Google to approve Business Profile API access (optional, not included in the pilot). WhatsApp, Instagram and Facebook message intake need a Meta app (optional). SMS alerts need your own paid Twilio account. Photo OCR for documents needs Windows on the server (text PDFs and pasting work everywhere). Public forms, the booking page and phone alerts need the app hosted online to reach customers.</p>
+  </section>
+
+  <section class="block container" id="faq">
+    <div class="eyebrow-sm">Questions</div>
+    <h2 class="section-title"><span class="l1">Straight answers.</span><span class="l2">No small print.</span></h2>
+    <div class="faq">
+      <details open><summary>Do I need to install anything or buy an API key?</summary><p>No. LilanHQ runs in your web browser and I set it up for you during the pilot &mdash; trade preset, price list, forms, booking page and connections. It works out of the box with included smart replies; AI-written drafts are optional if you add your own Gemini key.</p></details>
+      <details><summary>Does it send replies on its own?</summary><p>Never. Every review reply, email, follow-up and quote waits for your click. Gmail replies you approve are sent through your Gmail and the original message is marked read.</p></details>
+      <details><summary>What happens to my business data?</summary><p>It stays in your own workspace on the server I set up for you. No analytics, no ad tracking, no third-party scripts. Read the plain-English <a href="/privacy">privacy note</a>.</p></details>
+      <details><summary>Which parts need extra Google or Meta approval?</summary><p>Direct Google Business Profile sync and posting needs Google to approve Business Profile API access; until then reviews arrive through the Gmail review-notification bridge or by pasting. WhatsApp, Instagram and Facebook message intake need a Meta app, and SMS alerts need your own Twilio account. Everything else works today.</p></details>
+      <details><summary>Will Gmail ever disconnect?</summary><p>While the Google app is in testing mode, Google can occasionally ask you to reconnect Gmail &mdash; one click in Admin. The app shows a clear banner, and everything else keeps working while you reconnect.</p></details>
+      <details><summary>Can my staff use it too?</summary><p>Yes. Add staff or manager logins in Admin. Staff can use Today, Reviews, Emails, Leads, Quotes, Calendar and Documents; only the owner can change settings, connections, staff and backups.</p></details>
+      <details><summary>What does it cost after the pilot?</summary><p>The first 14 days are free, including done-for-you setup. After that it is &euro;99 one-off setup + &euro;49/month solo (or &euro;79/month for up to 5 staff), hosting included. The first 3 pilot clients get &euro;29/month for 3 months. Cancel any time &mdash; details on the <a href="/pilot">pilot agreement</a> page.</p></details>
+      <details><summary>How long does setup take?</summary><p>About 30&ndash;45 minutes on a call: pick your trade, fill your price list, share your enquiry form and booking page, add your review link and connect Gmail and Google Calendar.</p></details>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container foot-inner">
+    <a class="foot-brand" href="/">
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><defs><linearGradient id="lhq-tile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22335f"/><stop offset=".55" stop-color="#0e1a36"/><stop offset="1" stop-color="#070d1c"/></linearGradient><radialGradient id="lhq-gloss" cx=".22" cy=".08" r=".95"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><rect x="2" y="2" width="60" height="60" rx="19" fill="url(#lhq-tile)"/><rect x="2" y="2" width="60" height="60" rx="19" fill="url(#lhq-gloss)"/><rect x="2.75" y="2.75" width="58.5" height="58.5" rx="18.25" stroke="#fff" stroke-opacity=".14" stroke-width="1.5"/><path d="M21.5 17.5v24.9c0 2.6 2.1 4.6 4.6 4.6h17.4" stroke="#fff" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="43.6" cy="19.6" r="8.8" stroke="#ffb224" stroke-opacity=".32" stroke-width="1.6"/><circle cx="43.6" cy="19.6" r="5.5" fill="#ffb224"/></svg></span>
+      <span>Lilan<b class="hq">HQ</b></span>
+    </a>
+    <div class="foot-links">
+      <a href="/demo">Live demo</a>
+      <a href="/app">Open dashboard</a>
+      <a href="#faq">FAQ</a>
+      <a href="/pilot">Pilot agreement</a>
+      <a href="/privacy">Privacy</a>
+      <a href="mailto:lilanlibert2012@gmail.com">Contact</a>
+    </div>
+    <span class="foot-note">v1 &middot; Gmail live &middot; enquiry form &amp; booking page &middot; owner login &amp; staff roles &middot; phone push &middot; Gmail review bridge &amp; PDF documents</span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var KEY = 'rr-theme';
+  function apply(theme) {
+    document.documentElement.setAttribute('data-theme', theme === 'dark' ? 'dark' : 'light');
+  }
+  try { apply(localStorage.getItem(KEY) || 'light'); } catch (e) {}
+  var btn = document.querySelector('.theme-toggle');
+  if (btn) {
+    btn.addEventListener('click', function () {
+      var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      apply(next);
+      try { localStorage.setItem(KEY, next); } catch (e) {}
+    });
+  }
+})();
+</script>
+</body>
+</html>

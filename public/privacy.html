@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy &mdash; LilanHQ</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2322335f'/%3E%3Cstop offset='.55' stop-color='%230e1a36'/%3E%3Cstop offset='1' stop-color='%23070d1c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='60' height='60' rx='19' fill='url(%23g)'/%3E%3Cpath d='M21.5 17.5v24.9c0 2.6 2.1 4.6 4.6 4.6h17.4' fill='none' stroke='white' stroke-width='7.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='43.6' cy='19.6' r='5.5' fill='%23ffb224'/%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --font: "Inter", "Segoe UI Variable Display", "Segoe UI", ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --bg: #f4f3ef; --ink: #0b1322; --ink-2: #27324a; --muted: #606b82;
+    --line: rgba(15, 28, 56, .10); --card: #ffffff; --accent: #2563eb;
+    --shadow: 0 1px 2px rgba(15, 30, 60, .04), 0 18px 40px -18px rgba(23, 48, 96, .20);
+  }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: var(--font); background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 32px 16px 56px; }
+  .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; letter-spacing: -.025em; margin-bottom: 18px; color: inherit; text-decoration: none; }
+  .brand .mark { width: 28px; height: 28px; flex: none; }
+  .brand .mark svg { width: 100%; height: 100%; display: block; }
+  .brand .hq { background: var(--ink); color: #fff; font-size: 9px; font-weight: 800; letter-spacing: .06em; padding: 3px 5.5px; border-radius: 5.5px; margin-left: 2px; display: inline-block; line-height: 1; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); padding: 30px 28px; }
+  .eyebrow { font-family: ui-monospace, Consolas, monospace; font-size: 9.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+  h1 { margin: 8px 0 0; font-size: 28px; font-weight: 800; letter-spacing: -.04em; line-height: 1.1; }
+  .sub { margin: 10px 0 22px; font-size: 14px; line-height: 1.55; color: var(--muted); }
+  h2 { margin: 24px 0 6px; font-size: 15.5px; font-weight: 750; letter-spacing: -.02em; }
+  p, li { font-size: 13.5px; line-height: 1.65; color: var(--ink-2); }
+  p { margin: 0 0 8px; }
+  ul { margin: 6px 0 8px; padding-left: 20px; }
+  li { margin-bottom: 4px; }
+  a { color: var(--accent); }
+  .foot { margin-top: 22px; font-size: 12px; color: var(--muted); }
+  .back { display: inline-block; margin-top: 20px; font-size: 13px; font-weight: 650; color: var(--ink); text-decoration: none; }
+  @media (max-width: 480px) { .card { padding: 22px 18px; } h1 { font-size: 24px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="brand" href="/">
+    <span class="mark" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><defs><linearGradient id="lhq-tile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22335f"/><stop offset=".55" stop-color="#0e1a36"/><stop offset="1" stop-color="#070d1c"/></linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="19" fill="url(#lhq-tile)"/><path d="M21.5 17.5v24.9c0 2.6 2.1 4.6 4.6 4.6h17.4" stroke="#fff" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="43.6" cy="19.6" r="5.5" fill="#ffb224"/></svg></span>
+    <span>Lilan<b class="hq">HQ</b></span>
+  </a>
+  <div class="card">
+    <div class="eyebrow">Privacy note</div>
+    <h1>Your business data stays yours.</h1>
+    <p class="sub">Plain-English summary of what LilanHQ stores, what leaves your server, and how to delete it. Last updated December 2026.</p>
+
+    <h2>Where your data lives</h2>
+    <p>LilanHQ runs as a small server for your business. Your workspace &mdash; reviews, emails, leads, quotes, documents, settings and history &mdash; is stored in one JSON file on the machine or hosting account that runs the app (<code>store.json</code> in the data folder). Automatic backups of that file are kept in a <code>backups</code> folder next to it. No data is sent to LilanHQ or any third party unless you switch on one of the optional connections below.</p>
+
+    <h2>No tracking</h2>
+    <p>The landing page and dashboard have no analytics, no ad pixels, no third-party cookies and no external scripts or fonts. The only cookie is the signed sign-in cookie for your own dashboard.</p>
+
+    <h2>Optional connections &mdash; only if you turn them on</h2>
+    <ul>
+      <li><b>Gmail / Google Calendar / Google Business Profile:</b> if you connect a Google account, the app stores the OAuth tokens and uses Google's API to read the emails, events or reviews you asked it to sync and to send the replies you approve. You can disconnect at any time in Admin, which revokes the token.</li>
+      <li><b>AI-written drafts (optional):</b> if you add your own Gemini API key, only the item being answered (review text, email text, lead message or document text) plus your business name, tone, sign-off and house rules are sent to Google's Gemini API. With AI off, everything stays on your server.</li>
+      <li><b>Alerts (optional):</b> if you configure Twilio SMS or an outbound webhook (Zapier / Make / n8n), the notification title and body are sent to that provider.</li>
+      <li><b>WhatsApp / Instagram / Facebook webhooks (optional):</b> messages customers send to your business are received from Meta and saved as leads in your workspace.</li>
+    </ul>
+
+    <h2>Secrets</h2>
+    <p>Passwords are hashed with scrypt. API keys, tokens and the Gmail client secret are stored only on your server, never shown back in the browser and never included in exports.</p>
+
+    <h2>Customers of the business</h2>
+    <p>If you share your enquiry form or booking page, the name, contact details and message a customer submits are stored in your workspace so you can reply. Reviews and email replies are drafted for you to approve; nothing is sent automatically.</p>
+
+    <h2>Deleting data</h2>
+    <p>You can delete individual items in the dashboard, clear the workspace under Admin &rarr; Demo data &amp; workspace, restore an earlier backup, or simply delete the data folder on your server. Disconnecting a service revokes its token and removes it from the store.</p>
+
+    <h2>Contact</h2>
+    <p>Questions about privacy? Email <a href="mailto:lilanlibert2012@gmail.com">lilanlibert2012@gmail.com</a>.</p>
+
+    <a class="back" href="/">&larr; Back to LilanHQ</a>
+  </div>
+  <p class="foot">LilanHQ &middot; all-in-one front desk for local businesses</p>
+</div>
+</body>
+</html>

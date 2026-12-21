@@ -167,6 +167,28 @@ function looksLikeLeadEmail(parsed, ownerEmail) {
   return enquiry.test(text);
 }
 
+const BULK_SENDER_LOCAL_RE = /^(no-?reply|do-?not-?reply|donotreply|mailer-daemon|postmaster|notifications?|alerts?|news|newsletter|marketing|promo(tions?)?|updates?|billing|receipts?|orders?|system|automated|bounces?|digest|deals?|offers?|mailer|campaign|notify|notifier|robot|autoreply)/i;
+const BULK_SENDER_DOMAIN_RE = /^(email|em|e|news|newsletter|marketing|mailer|mail|promo|promotions|notifications?|noreply|no-reply|alerts?|campaign|send|updates?|mailing)\./i;
+
+/* True for newsletters, promotions, receipts, notifications and other automated/bulk mail.
+ * These are NOT customer emails: Gmail sync skips them so they never clutter the Emails inbox with a fake draft.
+ * Gmail review-notification emails are handled before this check, so reviews still arrive. */
+function isBulkOrAutomatedEmail(rawMsg, parsed, ownerEmail) {
+  if (!parsed) return false;
+  const labels = rawMsg && Array.isArray(rawMsg.labelIds) ? rawMsg.labelIds : [];
+  if (labels.some((l) => /^CATEGORY_(PROMOTIONS|SOCIAL|FORUMS|UPDATES)$/i.test(String(l)))) return true;
+  const fromEmail = String(parsed.fromEmail || '').toLowerCase().trim();
+  const at = fromEmail.lastIndexOf('@');
+  const local = at > 0 ? fromEmail.slice(0, at) : '';
+  const domain = at > 0 ? fromEmail.slice(at + 1) : '';
+  if (ownerEmail && fromEmail && fromEmail === String(ownerEmail).toLowerCase().trim()) return true;
+  if (parsed.bulk) return true;
+  if (local && BULK_SENDER_LOCAL_RE.test(local)) return true;
+  if (domain && BULK_SENDER_DOMAIN_RE.test(domain)) return true;
+  const text = (String(parsed.subject || '') + '\n' + String(parsed.body || '')).toLowerCase();
+  return /(unsubscribe|email preferences|manage (your )?(preferences|subscriptions)|view (this email )?in (your )?browser|this email was sent to|you (are )?receiv(ing|ed) this (email|because)|shop (their|our|the|now|new|today|great)|buy now|order now|limited[- ]time|special offer|\b\d+% off\b|sale ends|flash sale|free shipping|new arrivals|best ?sellers|trending now|deal of the day|weekly (digest|roundup)|newsletter|recommended for you|because you (bought|viewed|searched|liked)|exclusive (offer|deal|access)|giveaway|webinar|sign up (today|now)|book a demo|limited seats|back in stock|price drop|black friday|cyber monday|gift guide|gift ideas|this is an automated|automated (message|email)|do not reply|your schedule for|verification code|password reset|security alert|new sign[- ]in|account data|your (order|receipt|statement|bill|payment|subscription) (confirmation|is|has|was)|order (confirmation|shipped|delivered)|appointment reminder)/i.test(text);
+}
+
 const OCR_SCRIPT = path.join(__dirname, 'lib', 'ocr.ps1');
 /* Cross-platform OCR: Windows uses the built-in OCR engine via PowerShell; Linux/macOS use Tesseract if installed. */
 const TESSERACT = (() => {
@@ -816,7 +838,7 @@ function createApp(opts) {
             if (em && now.tokens && now.tokens.refreshToken === refreshToken) store.updateGmail({ tokens: Object.assign({}, now.tokens, { email: em }) });
           } catch (_) {}
         }
-        const known = new Set(store.getCollection('emails').map((e) => e.gmailMessageId).concat(store.getCollection('leads').map((l) => l.gmailMessageId)).filter(Boolean));
+        const known = new Set(store.getCollection('emails').map((e) => e.gmailMessageId).concat(store.getCollection('leads').map((l) => l.gmailMessageId)).concat(store.getCollection('gmailIgnored') || []).filter(Boolean));
         const fresh = [];
         let pageToken = '';
         let pages = 0;
@@ -836,7 +858,9 @@ function createApp(opts) {
         }
         let imported = 0;
         let importedLeads = 0;
+        let skipped = 0;
         let failed = 0;
+        const ownerEmail = (gcur.tokens && gcur.tokens.email) || '';
         for (const mid of fresh) {
           let msg;
           try { msg = await gmailLib.getMessage(accessToken, mid, fetch); } catch (_) { failed++; continue; }
@@ -852,8 +876,15 @@ function createApp(opts) {
             imported++;
             continue;
           }
+          // Newsletters, promotions, receipts, automated notifications: not customer emails.
+          // Skip them silently and remember the id so they are never fetched again on every sync.
+          if (isBulkOrAutomatedEmail(msg, parsed, ownerEmail)) {
+            const ignored = store.getCollection('gmailIgnored') || [];
+            if (!ignored.includes(mid)) { ignored.unshift(mid); if (ignored.length > 1000) ignored.length = 1000; store.persist(); }
+            skipped++;
+            continue;
+          }
           const result = await draftEmailReply({ fromName: parsed.fromName, fromEmail: parsed.fromEmail, subject: parsed.subject, body: parsed.body }, store.getSettings());
-          const ownerEmail = (gcur.tokens && gcur.tokens.email) || '';
           const asLead = store.getSettings().gmailLeads !== false && looksLikeLeadEmail(parsed, ownerEmail);
           if (asLead) {
             if (!parsed.fromEmail || !EMAIL_RE.test(parsed.fromEmail)) {
@@ -880,7 +911,7 @@ function createApp(opts) {
           imported++;
         }
         store.updateGmail({ lastSyncAt: Date.now(), lastError: failed ? (failed + ' email' + (failed === 1 ? '' : 's') + ' could not be fetched from Gmail.') : '' });
-        return { imported, importedLeads, checked: listed, failed };
+        return { imported, importedLeads, skipped, checked: listed, failed };
       } catch (err) {
         const cur = store.getGmail();
         if (cur.tokens && cur.tokens.refreshToken === refreshToken) store.updateGmail({ lastError: String(err.message || 'Sync failed').slice(0, 180) });
@@ -2694,7 +2725,7 @@ function createApp(opts) {
     if (method === 'POST' && route === 'gmail/sync') {
       try {
         const result = await syncGmail();
-        return json(res, 200, { imported: result.imported, importedLeads: result.importedLeads || 0, checked: result.checked, gmail: gmailStatus(), state: statePayload() });
+        return json(res, 200, { imported: result.imported, importedLeads: result.importedLeads || 0, skipped: result.skipped || 0, checked: result.checked, gmail: gmailStatus(), state: statePayload() });
       } catch (err) {
         return json(res, err.status || 502, { error: 'Gmail sync failed: ' + (err.message || 'unknown error'), gmail: gmailStatus() });
       }

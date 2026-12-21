@@ -216,7 +216,8 @@ function seedState(now) {
     webhook: { url: '', enabled: false, lastError: '', lastSentAt: 0 },
     gcal: { tokens: null, lastSyncAt: null, lastError: '', oauthState: '', oauthStateAt: 0, calendarId: 'primary' },
     gbp: { tokens: null, lastSyncAt: null, lastError: '', oauthState: '', oauthStateAt: 0, accountName: '', locationName: '' },
-    staff: []
+    staff: [],
+    gmailIgnored: []
   };
 }
 
@@ -263,6 +264,7 @@ function normalizeState(parsed) {
   if (!Array.isArray(parsed.catalogue) || !parsed.catalogue.length) parsed.catalogue = DEFAULT_CATALOGUE.map((c) => ({ ...c }));
   if (!parsed.quoteSeq || typeof parsed.quoteSeq !== 'object') parsed.quoteSeq = deriveQuoteSeq(parsed.quotes);
   if (!Array.isArray(parsed.notifications)) parsed.notifications = [];
+  if (!Array.isArray(parsed.gmailIgnored)) parsed.gmailIgnored = [];
   parsed.gmail = Object.assign({ clientId: '', clientSecret: '', redirectUri: '', tokens: null, lastSyncAt: null, lastError: '', oauthState: '', oauthStateAt: 0 }, parsed.gmail || {});
   parsed.auth = Object.assign({ email: '', name: '', salt: '', hash: '', sessionSecret: crypto.randomBytes(32).toString('hex'), sessionVersion: 1, createdAt: 0 }, parsed.auth || {});
   if (!parsed.auth.sessionSecret) parsed.auth.sessionSecret = crypto.randomBytes(32).toString('hex');

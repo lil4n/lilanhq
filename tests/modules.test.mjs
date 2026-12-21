@@ -880,7 +880,7 @@ test('Gmail connector: OAuth flow, sync unread emails, send approved reply via G
       if (u.pathname === '/revoke') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{}'); }
       lastAuth = req.headers.authorization || '';
       if (u.pathname === '/gmail/v1/users/me/profile') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ emailAddress: 'owner@gmail.com' })); }
-      if (u.pathname === '/gmail/v1/users/me/messages' && req.method === 'GET') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ messages: [{ id: 'm1' }, { id: 'm2' }, { id: 'm4' }].concat(extraUnread ? [{ id: 'm3' }] : []) })); }
+      if (u.pathname === '/gmail/v1/users/me/messages' && req.method === 'GET') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ messages: [{ id: 'm1' }, { id: 'm2' }, { id: 'm4' }, { id: 'm5' }, { id: 'm6' }, { id: 'm7' }].concat(extraUnread ? [{ id: 'm3' }] : []) })); }
       if (u.pathname === '/gmail/v1/users/me/messages/m1') {
         const msg = {
           id: 'm1', threadId: 't1', internalDate: String(Date.now()),
@@ -904,6 +904,21 @@ test('Gmail connector: OAuth flow, sync unread emails, send approved reply via G
       }
       if (u.pathname === '/gmail/v1/users/me/messages/m4') {
         const msg = { id: 'm4', threadId: 't4', internalDate: String(Date.now()), payload: { mimeType: 'text/plain', headers: [{ name: 'From', value: 'Deals <deals@shop.example>' }, { name: 'Subject', value: 'Book your table - special offer' }, { name: 'List-Unsubscribe', value: '<mailto:unsub@shop.example>' }], body: { data: Buffer.from('Can I book a table this week? Limited offer, how much is it?').toString('base64url') } } };
+        res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(msg));
+      }
+      if (u.pathname === '/gmail/v1/users/me/messages/m5') {
+        // Etsy-style marketing email: no List-Unsubscribe in the first 3000 chars, promo sender domain + shop wording
+        const msg = { id: 'm5', threadId: 't5', internalDate: String(Date.now()), labelIds: ['INBOX', 'UNREAD'], payload: { mimeType: 'text/plain', headers: [{ name: 'From', value: 'Etsy <email@email.etsy.com>' }, { name: 'Subject', value: 'Get to know our staff' }], body: { data: Buffer.from('And shop their favourite finds. Etsy ( https://ablink.email.etsy.com/ss/c/u...').toString('base64url') } } };
+        res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(msg));
+      }
+      if (u.pathname === '/gmail/v1/users/me/messages/m6') {
+        // Gmail put it in the Promotions tab: never a customer waiting for a reply, whatever the wording
+        const msg = { id: 'm6', threadId: 't6', internalDate: String(Date.now()), labelIds: ['INBOX', 'UNREAD', 'CATEGORY_PROMOTIONS'], payload: { mimeType: 'text/plain', headers: [{ name: 'From', value: 'Sam <sam@example.com>' }, { name: 'Subject', value: 'How much is a boiler service?' }], body: { data: Buffer.from('Can you give me a price for a boiler service please?').toString('base64url') } } };
+        res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(msg));
+      }
+      if (u.pathname === '/gmail/v1/users/me/messages/m7') {
+        // The owner's own address (sent to self) is never a customer email
+        const msg = { id: 'm7', threadId: 't7', internalDate: String(Date.now()), payload: { mimeType: 'text/plain', headers: [{ name: 'From', value: 'Owner <owner@gmail.com>' }, { name: 'Subject', value: 'Note to self' }], body: { data: Buffer.from('Remember to order more filters.').toString('base64url') } } };
         res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(msg));
       }
       if (u.pathname === '/gmail/v1/users/me/messages/send' && req.method === 'POST') {
@@ -949,8 +964,9 @@ test('Gmail connector: OAuth flow, sync unread emails, send approved reply via G
       assert.ok(!JSON.stringify(st).includes('access-1'), 'token leaked in state');
       const sync = await sendJson(base, '/api/gmail/sync', 'POST', {});
       assert.equal(sync.res.status, 200);
-      assert.equal(sync.data.imported, 3);
+      assert.equal(sync.data.imported, 2);
       assert.equal(sync.data.importedLeads, 1);
+      assert.equal(sync.data.skipped, 4);
       // Booking enquiry -> routed to Leads with a draft and notification
       const jane = sync.data.state.leads.find((l) => l.gmailMessageId === 'm1');
       assert.ok(jane, 'booking email becomes a lead');
@@ -970,12 +986,15 @@ test('Gmail connector: OAuth flow, sync unread emails, send approved reply via G
       const bob = sync.data.state.emails.find((e) => e.gmailMessageId === 'm2');
       assert.ok(bob && /Hello there/.test(bob.body));
       assert.equal(bob.category, 'complaint');
-      // Bulk / newsletter email (List-Unsubscribe) never becomes a lead even if it looks like an enquiry
-      const promo = sync.data.state.emails.find((e) => e.gmailMessageId === 'm4');
-      assert.ok(promo, 'bulk booking email stays in Emails');
-      assert.ok(!sync.data.state.leads.some((l) => l.gmailMessageId === 'm4'));
+      // Bulk / promo / marketing / own-address emails are skipped outright: no lead, no draft, no clutter in Emails
+      for (const ignoredId of ['m4', 'm5', 'm6', 'm7']) {
+        assert.ok(!sync.data.state.emails.some((e) => e.gmailMessageId === ignoredId), ignoredId + ' is not imported into Emails');
+        assert.ok(!sync.data.state.leads.some((l) => l.gmailMessageId === ignoredId), ignoredId + ' is not imported into Leads');
+      }
+      assert.ok(!sync.data.state.emails.some((e) => e.fromEmail === 'email@email.etsy.com'), 'Etsy marketing email never gets a draft');
       const sync2 = await sendJson(base, '/api/gmail/sync', 'POST', {});
       assert.equal(sync2.data.imported, 0);
+      assert.equal(sync2.data.skipped, 0, 'skipped promos are remembered and not re-fetched');
       // Approve lead reply -> really sent via Gmail, same thread, lead marked contacted
       const approve = await sendJson(base, '/api/leads/' + jane.id + '/send', 'POST', { draft: 'Hi Jane, yes - how about Tuesday at 10am?' });
       assert.equal(approve.res.status, 200);

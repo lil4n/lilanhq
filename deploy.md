@@ -17,8 +17,7 @@ A public **`/demo`** page is included: it shows a plumber demo workspace in a se
 1. Push this folder to a GitHub repo (the `.gitignore` keeps `server/data/` out).
 2. Render → New → Blueprint → pick the repo. `render.yaml` creates a Node web service with a 1 GB disk at `/var/data`.
 3. After deploy, open `https://<service>.onrender.com/login` and create your owner account immediately (use `SETUP_TOKEN` if set; otherwise the server log shows the generated token).
-4. In Settings → Connections → Gmail, add the new redirect URI to your Google Cloud OAuth client:
-   `https://<service>.onrender.com/api/connect/gmail/callback` and save it in Settings, then click Connect Gmail again.
+4. Gmail OAuth (optional): create a Google Cloud OAuth client of type **Web application** with the authorised redirect URI `https://<service>.onrender.com/api/connect/gmail/callback` (enable the Gmail API and add each connecting Gmail as a test user while the consent screen is in Testing). On a hosted https request the app derives this callback URL from the request host automatically. Seed the client with the env vars `GMAIL_CLIENT_ID` and `GMAIL_CLIENT_SECRET` (and optionally `GMAIL_REDIRECT_URI`) so it survives restarts and is ready when the "Connect Gmail" button is clicked. Local installs can still use a Desktop client + a `http://localhost:...` redirect URI.
 5. Update the WhatsApp webhook URL in Meta to `https://<service>.onrender.com/api/webhooks/whatsapp` if you use it.
 
 Note: Render's free plan sleeps and has no persistent disk — use the Starter plan (or a VPS) for a real business.

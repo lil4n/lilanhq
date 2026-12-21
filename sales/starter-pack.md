@@ -31,7 +31,7 @@ Hi [Business name] — love the [job/photo] you posted in [area].
 
 I'm building **LilanHQ** for sparks like you: one place for Google review replies, Gmail enquiries, missed-call text-backs, quotes (customer signs online, invoice is made automatically) and payment reminders. Everything waits for your click before it sends.
 
-Free 14-day pilot, done-for-you setup over message, no auto-charge. Want the 50-second demo or shall I send the 1-minute application link?
+Free 14-day pilot, done-for-you setup over message, no auto-charge. Want the 50-second demo or shall I send the 30-second application link?
 
 ## 3. Handyman
 

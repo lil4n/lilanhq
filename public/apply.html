@@ -10,6 +10,7 @@
   * { box-sizing: border-box; }
   :root {
     --font: "Inter", "Segoe UI Variable Display", "Segoe UI", ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, Consolas, "SFMono-Regular", Menlo, monospace;
     --bg: #f4f3ef; --ink: #0b1322; --ink-2: #27324a; --muted: #606b82; --faint: #8a94a9;
     --line: rgba(15, 28, 56, .10); --line-strong: rgba(15, 28, 56, .19);
     --card: #ffffff; --accent: #2563eb; --accent-ink: #1d4ed8; --accent-soft: rgba(37, 99, 235, .09);
@@ -19,15 +20,15 @@
   }
   html, body { margin: 0; padding: 0; }
   body { font-family: var(--font); background: var(--bg); color: var(--ink); min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; padding: 28px 16px 48px; -webkit-font-smoothing: antialiased; }
-  .wrap { width: 100%; max-width: 620px; }
+  .wrap { width: 100%; max-width: 640px; }
   .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; letter-spacing: -.025em; margin-bottom: 16px; padding: 0 4px; text-decoration: none; color: inherit; }
   .brand .mark { width: 28px; height: 28px; flex: none; }
   .brand .mark svg { width: 100%; height: 100%; display: block; }
   .brand .hq { background: var(--ink); color: #fff; font-size: 9px; font-weight: 800; letter-spacing: .06em; padding: 3px 5.5px; border-radius: 5.5px; margin-left: 2px; display: inline-block; line-height: 1; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); padding: 30px 28px; }
-  .eyebrow { font-family: ui-monospace, Consolas, monospace; font-size: 9.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+  .eyebrow { font-family: var(--mono); font-size: 9.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
   h1 { margin: 8px 0 0; font-size: 28px; font-weight: 800; letter-spacing: -.04em; line-height: 1.08; }
-  .sub { margin: 10px 0 20px; font-size: 14px; line-height: 1.55; color: var(--muted); }
+  .sub { margin: 10px 0 18px; font-size: 14px; line-height: 1.55; color: var(--muted); }
   .perks { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 20px; }
   .perk { font-size: 11.5px; font-weight: 600; color: var(--ink-2); background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 6px 11px; }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -51,6 +52,26 @@
   .done h2 { margin: 0 0 8px; font-size: 23px; font-weight: 800; letter-spacing: -.035em; }
   .done p { margin: 0 auto; font-size: 14px; line-height: 1.6; color: var(--muted); max-width: 42ch; }
   .done a { display: inline-block; margin-top: 16px; font-size: 13.5px; font-weight: 650; color: var(--accent-ink); text-decoration: none; }
+
+  /* custom trade dropdown */
+  .dd { position: relative; }
+  .dd-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--bg); color: var(--ink); padding: 11px 13px; font: inherit; font-size: 16px; line-height: 1.5; cursor: pointer; text-align: left; transition: border-color .2s, box-shadow .2s; }
+  .dd-btn:hover { border-color: var(--accent); }
+  .dd-btn:focus-visible, .dd.open .dd-btn { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .dd-val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dd-val.placeholder { color: var(--muted); }
+  .dd-chev { flex: none; color: var(--muted); transition: transform .2s; }
+  .dd.open .dd-chev { transform: rotate(180deg); }
+  .dd-panel { position: absolute; z-index: 40; left: 0; right: 0; top: calc(100% + 6px); background: var(--card); border: 1px solid var(--line-strong); border-radius: 14px; box-shadow: 0 18px 40px -18px rgba(23, 48, 96, .35); padding: 8px; }
+  .dd-search { padding: 9px 11px; font-size: 15px; margin-bottom: 6px; }
+  .dd-list { max-height: 250px; overflow-y: auto; scrollbar-width: thin; }
+  .dd-grp { font-family: var(--mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); padding: 9px 8px 4px; }
+  .dd-opt { display: block; width: 100%; text-align: left; border: none; background: none; padding: 8px 10px; border-radius: 8px; font: inherit; font-size: 14.5px; color: var(--ink); cursor: pointer; }
+  .dd-opt:hover, .dd-opt:focus-visible { background: var(--accent-soft); outline: none; }
+  .dd-opt.on { background: var(--accent-soft); font-weight: 650; color: var(--accent-ink); }
+  .dd-empty { padding: 10px 8px; font-size: 13px; color: var(--muted); }
+  .dd-other { color: var(--accent-ink); font-weight: 600; }
+  #f-customTrade { margin-top: 8px; }
   @media (max-width: 560px) { .card { padding: 24px 18px; } h1 { font-size: 24px; } .row { grid-template-columns: 1fr; gap: 0; } }
 </style>
 </head>
@@ -64,7 +85,7 @@
     <div id="formView">
       <div class="eyebrow">Free 14-day pilot</div>
       <h1>Start your free pilot.</h1>
-      <p class="sub">Tell me a few things about your business and I&rsquo;ll set up your own LilanHQ workspace for free &mdash; trade preset, price list, enquiry form, booking page and review link. No calls needed: everything is arranged over WhatsApp or email.</p>
+      <p class="sub">Tell me a few things about your business and I&rsquo;ll set up your own LilanHQ workspace for free &mdash; service preset, price list, enquiry form, booking page and review link. No calls needed: everything is arranged over WhatsApp or email.</p>
       <div class="perks"><span class="perk">14 days free</span><span class="perk">Done-for-you setup</span><span class="perk">No auto-charge</span><span class="perk">No calls needed</span></div>
       <form id="applyForm" novalidate>
         <div class="row">
@@ -79,17 +100,19 @@
         </div>
         <div class="row">
           <div class="field">
-            <label for="f-trade">Trade</label>
-            <select id="f-trade">
-              <option value="Plumber">Plumber</option>
-              <option value="Electrician">Electrician</option>
-              <option value="Handyman">Handyman / general repairs</option>
-              <option value="Tennis coach">Tennis coach</option>
-              <option value="Cleaner">Cleaner</option>
-              <option value="Salon / barber">Salon / barber</option>
-              <option value="Tutor">Tutor</option>
-              <option value="Other">Something else</option>
-            </select>
+            <label id="tradeLabel" for="tradeBtn">Trade</label>
+            <div class="dd" id="tradeDd">
+              <button class="dd-btn" type="button" id="tradeBtn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="tradeLabel tradeBtnText">
+                <span id="tradeBtnText" class="dd-val">Plumber</span>
+                <svg class="dd-chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+              </button>
+              <div class="dd-panel" id="tradePanel" hidden>
+                <input class="dd-search" id="tradeSearch" type="search" placeholder="Search trades..." aria-label="Search trades" autocomplete="off">
+                <div class="dd-list" id="tradeList" role="listbox" aria-labelledby="tradeLabel"></div>
+              </div>
+            </div>
+            <input type="hidden" id="f-trade" value="Plumber">
+            <input id="f-customTrade" type="text" maxlength="80" placeholder="Type your trade (e.g. Padel coach, Dog walker...)" aria-label="Your trade" hidden>
           </div>
           <div class="field">
             <label for="f-area">City / area</label>
@@ -140,6 +163,80 @@
 </div>
 <script>
 (function () {
+  /* ---------- trade picker ---------- */
+  var OTHER = 'Other';
+  var GROUPS = [
+    ['Trades & home services', ['Plumber', 'Electrician', 'Handyman / general repairs', 'Heating engineer', 'Painter & decorator', 'Carpenter / joiner', 'Locksmith', 'Roofer', 'Tiler', 'Plasterer', 'Gardener / landscaper', 'Cleaner', 'Window cleaner', 'Pest control', 'Appliance repair', 'Removals / movers', 'Pool & spa service', 'Solar installer', 'Flooring specialist', 'Bathroom fitter', 'Kitchen fitter', 'Fencing contractor', 'Gutter cleaning', 'Garage door repair', 'Drainage specialist']],
+    ['Coaching, teaching & wellness', ['Tennis coach', 'Padel coach', 'Football coach', 'Golf coach', 'Swimming coach', 'Running coach', 'Personal trainer', 'Yoga / pilates instructor', 'Physiotherapist', 'Massage therapist', 'Dietitian / nutritionist', 'Tutor', 'Music teacher', 'Language teacher', 'Driving instructor', 'Childminder / nanny', 'Dog trainer', 'Dog groomer / dog walker', 'Sports club / academy', 'Martial arts coach']],
+    ['Beauty, food & events', ['Barber', 'Hairdresser', 'Beauty therapist / salon', 'Nail technician', 'Tattoo artist', 'Photographer', 'Videographer', 'Caterer / personal chef', 'Baker / cake maker', 'Florist', 'Event planner', 'Wedding planner', 'DJ / entertainer', 'Personal shopper', 'Pet sitter']],
+    ['Professional & creative', ['Accountant / bookkeeper', 'Tax advisor', 'Solicitor / legal', 'Architect', 'Surveyor', 'Estate agent', 'Letting agent', 'Insurance broker', 'Financial advisor', 'Travel agent', 'Consultant', 'Translator', 'Virtual assistant', 'Graphic designer', 'Web designer / developer', 'Copywriter', 'Social media manager', 'Marketing consultant', 'Recruiter / CV coach']]
+  ];
+  var dd = document.getElementById('tradeDd');
+  var ddBtn = document.getElementById('tradeBtn');
+  var ddText = document.getElementById('tradeBtnText');
+  var ddPanel = document.getElementById('tradePanel');
+  var ddSearch = document.getElementById('tradeSearch');
+  var ddList = document.getElementById('tradeList');
+  var hidden = document.getElementById('f-trade');
+  var customInput = document.getElementById('f-customTrade');
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; }); }
+  function renderList(q) {
+    var query = String(q || '').trim().toLowerCase();
+    var html = '';
+    var total = 0;
+    GROUPS.forEach(function (g) {
+      var items = g[1].filter(function (x) { return !query || x.toLowerCase().indexOf(query) > -1; });
+      if (!items.length) return;
+      total += items.length;
+      html += '<div class="dd-grp">' + esc(g[0]) + '</div>';
+      items.forEach(function (x) {
+        html += '<button class="dd-opt' + (hidden.value === x ? ' on' : '') + '" type="button" role="option" data-val="' + esc(x) + '">' + esc(x) + '</button>';
+      });
+    });
+    var otherHay = 'other type your own trade something else my trade my own custom';
+    var otherMatch = !query || otherHay.indexOf(query) > -1;
+    if (otherMatch) {
+      html += '<div class="dd-grp">Something else</div><button class="dd-opt dd-other' + (hidden.value === OTHER ? ' on' : '') + '" type="button" role="option" data-val="' + OTHER + '">Other &mdash; type your own trade</button>';
+    }
+    if (!html) html = '<div class="dd-empty">No match &mdash; choose <b>Other</b> and type your trade.</div>';
+    ddList.innerHTML = html;
+    Array.prototype.forEach.call(ddList.querySelectorAll('.dd-opt'), function (b) {
+      b.addEventListener('click', function () { pick(b.getAttribute('data-val')); });
+    });
+  }
+  function pick(val) {
+    hidden.value = val;
+    ddText.textContent = val === OTHER ? 'Other - type your own' : val;
+    ddText.classList.toggle('placeholder', val === OTHER);
+    var isOther = val === OTHER;
+    customInput.hidden = !isOther;
+    if (isOther) setTimeout(function () { customInput.focus(); }, 20);
+    closeDd();
+  }
+  function openDd() {
+    dd.classList.add('open');
+    ddPanel.hidden = false;
+    ddBtn.setAttribute('aria-expanded', 'true');
+    ddSearch.value = '';
+    renderList('');
+    setTimeout(function () { ddSearch.focus(); }, 20);
+  }
+  function closeDd() {
+    dd.classList.remove('open');
+    ddPanel.hidden = true;
+    ddBtn.setAttribute('aria-expanded', 'false');
+  }
+  ddBtn.addEventListener('click', function () { if (dd.classList.contains('open')) closeDd(); else openDd(); });
+  ddSearch.addEventListener('input', function () { renderList(ddSearch.value); });
+  ddSearch.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') { closeDd(); ddBtn.focus(); }
+    if (ev.key === 'Enter') { ev.preventDefault(); var first = ddList.querySelector('.dd-opt'); if (first) first.click(); }
+  });
+  document.addEventListener('click', function (ev) { if (!dd.contains(ev.target)) closeDd(); });
+  ddBtn.addEventListener('keydown', function (ev) { if (ev.key === 'ArrowDown' || ev.key === 'Enter' || ev.key === ' ') { if (!dd.classList.contains('open')) { ev.preventDefault(); openDd(); } } else if (ev.key === 'Escape') closeDd(); });
+  renderList('');
+
+  /* ---------- form submit ---------- */
   var form = document.getElementById('applyForm');
   var btn = document.getElementById('applyBtn');
   var errEl = document.getElementById('applyErr');
@@ -148,8 +245,11 @@
     ev.preventDefault();
     errEl.classList.remove('show');
     var val = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; };
+    var tradeRaw = hidden.value;
+    var trade = tradeRaw === OTHER ? val('f-customTrade') : tradeRaw;
+    if (tradeRaw === OTHER && !trade) { showErr('Please type your trade.'); customInput.focus(); return; }
     var payload = {
-      name: val('f-name'), businessName: val('f-business'), trade: val('f-trade'), area: val('f-area'),
+      name: val('f-name'), businessName: val('f-business'), trade: trade, area: val('f-area'),
       email: val('f-email'), phone: val('f-phone'), services: val('f-services'), reviewLink: val('f-review'),
       hours: val('f-hours'), message: val('f-message'), company: val('f-company')
     };

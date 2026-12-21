@@ -2977,3 +2977,21 @@ test('Round 12: pilot application form, business logo on documents/public info, 
     assert.equal((await (await fetch(base + '/api/public-info')).json()).logo, '');
   });
 });
+
+test('Round 13: pilot application supports typed custom trade and a bigger searchable trade list on /apply', async () => {
+  await withServer(async (base) => {
+    const page = await (await fetch(base + '/apply')).text();
+    for (const t of ['Tennis coach', 'Padel coach', 'Plumber', 'Locksmith', 'Gardener / landscaper', 'Dog trainer', 'Accountant / bookkeeper', 'Drainage specialist', 'Other &mdash; type your own trade']) {
+      assert.ok(page.includes(t), 'apply page lists ' + t);
+    }
+    assert.ok(page.includes('tradeSearch') && page.includes('f-customTrade'), 'custom searchable trade dropdown present');
+    const r = await sendJson(base, '/api/pilot-apply', 'POST', { name: 'Padel Pro', businessName: 'Padel Pro Coaching', trade: 'Other', customTrade: 'Padel coach', email: 'padel@example.com', phone: '+34600111222' });
+    assert.equal(r.res.status, 201);
+    const st = await (await fetch(base + '/api/state')).json();
+    const lead = st.leads.find((l) => l.source === 'Pilot application');
+    assert.ok(lead);
+    assert.match(lead.message, /Trade: Padel coach/);
+    const r2 = await sendJson(base, '/api/pilot-apply', 'POST', { name: 'Dog Person', businessName: 'Happy Paws', trade: 'Dog walker', email: 'dog@example.com', phone: '+34600333444' });
+    assert.equal(r2.res.status, 201);
+  });
+});

@@ -2463,7 +2463,7 @@ function createApp(opts) {
       const body = await readBody(req);
       if (typeof body.company === 'string' && body.company.trim()) return json(res, 200, { ok: true });
       if (tooManyHits(intakeHits, 'pilot:' + clientKey(req), 5, 10 * 60 * 1000)) return json(res, 429, { error: 'Too many applications from this connection. Please try again in a few minutes.' });
-      const lim = { name: 80, businessName: 80, trade: 60, email: 120, phone: 40, area: 80, services: 1200, reviewLink: 300, hours: 200, message: 600 };
+      const lim = { name: 80, businessName: 80, trade: 80, customTrade: 80, email: 120, phone: 40, area: 80, services: 1200, reviewLink: 300, hours: 200, message: 600 };
       for (const k of Object.keys(lim)) if (tooLong(body[k], lim[k])) return json(res, 400, { error: 'One of the fields is too long (max ' + lim[k] + ' characters).' });
       const name = cleanStr(body.name, 80);
       const businessName = cleanStr(body.businessName, 80);
@@ -2473,7 +2473,9 @@ function createApp(opts) {
       if (businessName.length < 1) return json(res, 400, { error: 'Please enter your business name.' });
       if (!EMAIL_RE.test(email)) return json(res, 400, { error: 'Please enter a valid email address.' });
       if (phone.length < 5) return json(res, 400, { error: 'Please enter a phone or WhatsApp number.' });
-      const trade = cleanStr(body.trade, 60);
+      let trade = cleanStr(body.trade, 80);
+      const customTrade = cleanStr(body.customTrade, 80);
+      if ((!trade || trade.toLowerCase() === 'other') && customTrade) trade = customTrade;
       const area = cleanStr(body.area, 80);
       const services = String(body.services || '').replace(/\r\n/g, '\n').trim().slice(0, 1200);
       const reviewLink = cleanStr(body.reviewLink, 300);

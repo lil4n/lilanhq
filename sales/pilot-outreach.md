@@ -1,6 +1,6 @@
-# LilanHQ — pilot outreach scripts (message-first, no calls)
+# LilanHQ — pilot outreach scripts (message-first — I don't call; they can call me)
 
-Plain-text scripts for email, WhatsApp and Instagram/Facebook DM. Everything is arranged over message — no phone calls needed. Swap the [brackets] for each business. Keep it short, friendly and local — you are offering to set it up for them for free.
+Plain-text scripts for email, WhatsApp and Instagram/Facebook DM. I don't call anyone — everything is arranged over message. If the business wants to call me, that's fine. Swap the [brackets] for each business. Keep it short, friendly and local — you are offering to set it up for them for free.
 
 ---
 
@@ -16,7 +16,7 @@ I'm offering the first 2–3 local businesses a **free 14-day pilot**: I set eve
 
 There's a 50-second video and a live plumber demo here: https://lilanhq.onrender.com
 
-Want me to set it up for you? Just reply to this email — it's all done over message, no calls needed.
+Want me to set it up for you? Just reply to this email — I'll set it all up over message (I won't ring you, and you're welcome to call if you'd rather talk).
 
 [Your name]
 [WhatsApp number — optional]
@@ -32,13 +32,13 @@ Hi [First name], it's [Your name] from [area]. I built a small tool for local pl
 
 ## 3. Instagram / Facebook DM
 
-Hey! Love what you're doing at [Business Name]. I'm building LilanHQ — a simple dashboard for trades that writes your review replies, turns missed calls into text-backs and builds quotes. I'm looking for 2–3 local businesses to try it free for 14 days (I set it all up over message, no calls). 50s video + demo: https://lilanhq.onrender.com — interested?
+Hey! Love what you're doing at [Business Name]. I'm building LilanHQ — a simple dashboard for trades that writes your review replies, turns missed calls into text-backs and builds quotes. I'm looking for 2–3 local businesses to try it free for 14 days (I set it all up over message — I don't call, but you're welcome to ring if you'd rather). 50s video + demo: https://lilanhq.onrender.com — interested?
 
 ---
 
 ## 4. In person / counter visit (optional, 30 seconds)
 
-"Hi, I'm [Your name], I'm local in [area]. I've built a small web tool for trades that drafts replies to Google reviews and emails, texts back missed calls and builds quotes. I'm giving a few local businesses a free two-week trial and I set it up for them. Can I leave this card / send you the 50-second video? It's all done over WhatsApp or email — no calls."
+"Hi, I'm [Your name], I'm local in [area]. I've built a small web tool for trades that drafts replies to Google reviews and emails, texts back missed calls and builds quotes. I'm giving a few local businesses a free two-week trial and I set it up for them. Can I leave this card / send you the 50-second video? It's all done over WhatsApp or email — I won't ring you, and you're welcome to call if you'd rather."
 
 Then send the demo link by message. Never ring the business unless they ask you to.
 
@@ -48,13 +48,13 @@ Then send the demo link by message. Never ring the business unless they ask you 
 
 | They say | You reply |
 | --- | --- |
-| "I'm too busy." | "That's why I set it up for you — I just need a few details by message (price list, review link, hours) and I do the rest. No calls." |
+| "I'm too busy." | "That's why I set it up for you — I just need a few details by message (price list, review link, hours) and I do the rest. I won't ring you." |
 | "I already use [Podium/Jobber/etc]." | "Makes sense. LilanHQ is cheaper for the front-desk bits — reviews, Gmail replies, missed calls, quotes. If it doesn't do something yours does, you can stay with them." |
 | "How much is it?" | "Free for 14 days, including setup. After that €99 setup and €49 a month — and the first three pilot clients get €29 a month for 3 months." |
 | "Is my data safe?" | "It runs in your own workspace, nothing is sent or posted without your click, and you can export or delete everything any time." |
 | "Will it reply to customers on its own?" | "Never. Every reply waits for your click." |
 | "Does it need my Google password?" | "No — you sign in with Google on a Google page and it gets a revocable permission for Gmail and Calendar. You can disconnect in one click." |
-| "Can we do this by message instead of a call?" | "Of course — everything is set up over WhatsApp or email. I'll send you a login link and a short walkthrough to follow whenever suits you." |
+| "Can we do this by message instead of a call?" | "Of course — I don't call anyone; everything is set up over WhatsApp or email. If you'd rather ring me, feel free. I'll send you a login link and a short walkthrough to follow whenever suits you." |
 
 ---
 

@@ -2,6 +2,7 @@
 /* Multi-provider AI client (zero dependencies): Google Gemini, OpenAI, Anthropic Claude,
  * Groq, OpenRouter, DeepSeek, Mistral and any OpenAI-compatible custom endpoint.
  * A key is only used if the business saved one in Settings (or REVIEW_AI_KEY env). */
+const netLib = require('./net.js');
 
 const PROVIDERS = {
   gemini: { label: 'Google Gemini', kind: 'gemini', base: 'https://generativelanguage.googleapis.com/v1beta', defaultModel: 'gemini-3.1-flash-lite' },
@@ -49,6 +50,8 @@ async function generate(prompt, settings, opts) {
   const p = providerOf(settings);
   const model = String((settings && settings.model) || '').trim() || p.defaultModel;
   const base = baseUrlFor(settings);
+  const customBase = !process.env.AI_API_BASE && p.id === 'custom';
+  if (customBase) await netLib.assertPublicHttpUrl(base); // block private/internal endpoints (SSRF guard)
   const temperature = opts && opts.temperature !== undefined ? opts.temperature : 0.7;
   const maxTokens = (opts && opts.maxOutputTokens) || 400;
   const signal = AbortSignal.timeout(opts && opts.timeoutMs ? opts.timeoutMs : 25000);
@@ -66,7 +69,7 @@ async function generate(prompt, settings, opts) {
     headers = { 'content-type': 'application/json', authorization: 'Bearer ' + key };
     body = { model, temperature, max_tokens: maxTokens, messages: [{ role: 'user', content: prompt }] };
   }
-  const res = await fetchImpl(url, { method: 'POST', headers, body: JSON.stringify(body), signal });
+  const res = await fetchImpl(url, { method: 'POST', headers, body: JSON.stringify(body), signal, redirect: customBase ? 'error' : 'follow' });
   const text = await res.text();
   let json = null;
   try { json = JSON.parse(text); } catch (_) {}

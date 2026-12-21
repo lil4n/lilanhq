@@ -52,7 +52,7 @@ const DEFAULT_CATALOGUE = [
 ];
 
 function newId(prefix) {
-  return prefix + '_' + crypto.randomUUID().slice(0, 8);
+  return prefix + '_' + crypto.randomUUID();
 }
 
 function pad2(n) { return String(n).padStart(2, '0'); }

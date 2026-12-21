@@ -73,12 +73,14 @@ Environment variables (all optional):
 
 - Owner login with HttpOnly, SameSite=Lax, HMAC-signed session cookies (30 days, versioned per user so logout / password change invalidates old cookies). `/app` redirects to `/login` and every `/api/*` route except the public ones (health, auth, public-info, intake, book, book/ics, webhooks) returns 401 without a session.
 - First-run `/api/auth/setup` requires `SETUP_TOKEN` whenever the server is not on loopback (auto-generated and printed in the log if unset). While a setup token is required and no owner account exists yet, `/app` redirects to `/login` and the workspace API returns 401 (`/demo` still works in its isolated store).
-- Role enforcement server-side (`ownerOnly`, `adminOnly`); cross-origin non-GET API calls are rejected by an Origin check.
-- Rate limits keyed by client (proxy headers trusted on loopback / `TRUST_PROXY`): website enquiries, bookings, login attempts, webhooks.
+- Role enforcement server-side (`ownerOnly` = staff management, backups and workspace clear; `adminOnly` = settings, price list, integrations, webhooks, push subscriptions, workspace import). Cross-origin non-GET API calls are rejected by an Origin check, and requests marked `Sec-Fetch-Site: cross-site` are rejected too.
+- Rate limits keyed by client (proxy headers trusted on loopback / `TRUST_PROXY`): website enquiries, bookings, login attempts (12 wrong passwords / 10 min), setup attempts, webhooks.
+- Outbound requests are guarded against SSRF: webhook URLs and custom AI base URLs are checked on save (no localhost, no literal private/loopback/link-local/metadata IPs) and resolved before every request (DNS names pointing at private addresses are blocked; redirects are not followed for custom endpoints). `LHQ_ALLOW_PRIVATE_OUTBOUND=1` disables the guard for local development/tests only.
 - Webhooks verify signatures: WhatsApp Cloud API and Meta (Instagram / Facebook) require `X-Hub-Signature-256` HMAC with the saved App Secret.
 - Security headers: CSP (`frame-ancestors *` only for `/enquiry` and `/book`), `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options: DENY`, HSTS behind HTTPS.
 - Secrets (AI key, Gmail client secret and OAuth tokens) are stored only in `store.json` under `DATA_DIR` and never returned by the API. `server/data/` is git-ignored — never share, zip or commit it.
-- Demo mode uses a separate temporary store per visitor (cookie `lhq_demo_sid`, `x-lhq-demo: 1` or `?demo=1` for scripts) and never reads or writes the real workspace. Demo stores reset when `/demo` is opened again and are evicted after 40 visitors.
+- Public capability links (`/quote/<id>`, `/api/book/ics/<leadId>`) use full random UUIDs (not guessable short ids).
+- Demo mode uses a separate temporary store per visitor (cookie `lhq_demo_sid`, `x-lhq-demo: 1` or `?demo=1` for scripts) and never reads or writes the real workspace. Demo stores reset when `/demo` is opened again and are evicted after 40 visitors. The demo is sandboxed: it cannot call webhooks, connect integrations, manage staff/backups, clear/import workspaces or save AI keys/custom endpoints, so visitors cannot trigger outbound requests from the server.
 
 ## Deploying online
 
@@ -131,7 +133,7 @@ tests/modules.test.mjs    Unit + API tests for the other modules
 package.json              npm start / npm test (no dependencies)
 Dockerfile, render.yaml, .env.example, deploy.md   Hosting prep
 sales/pilot-outreach.md   Cold email, WhatsApp/DM and phone scripts, objection answers, where to find local trades
-sales/pilot-onboarding.md Client go-live checklist for the operator (setup call, connections, testing, follow-up)
+sales/pilot-onboarding.md Client go-live checklist for the operator (message-based setup steps, connections, testing, follow-up)
 sales/demo-script.md      5-minute live demo script (what to click, what to say, what not to promise)
 start.cmd                 Windows launcher
 ```

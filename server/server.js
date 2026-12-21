@@ -25,6 +25,7 @@ const gcalLib = require('./lib/gcal');
 const gbpLib = require('./lib/gbp');
 const pdftext = require('./lib/pdftext');
 const aiLib = require('./lib/ai');
+const netLib = require('./lib/net');
 const { PRESETS, PLUMBER } = require('./lib/presets');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -331,7 +332,7 @@ function createApp(opts) {
         store.updateAuth({ email: bEmail, name: bName, salt: pw.salt, hash: pw.hash, sessionSecret: crypto.randomBytes(32).toString('hex'), sessionVersion: 1, createdAt: Date.now() });
         console.log('[lilanhq] Bootstrapped owner account from BOOTSTRAP_EMAIL (' + bEmail + ').');
       }
-      if (bPreset && PRESETS[bPreset] && store.getSettings().onboardingDone === false) {
+      if (bPreset && Object.prototype.hasOwnProperty.call(PRESETS, bPreset) && store.getSettings().onboardingDone === false) {
         store.applyPreset(PRESETS[bPreset], true);
         store.updateSettings({ onboardingDone: true, gmailAutoSync: false });
         console.log('[lilanhq] Applied bootstrap trade preset: ' + bPreset);
@@ -613,10 +614,18 @@ function createApp(opts) {
     const w = store.getWebhook();
     if (!w.url) return { ok: false, error: 'No webhook URL saved.' };
     try {
+      await netLib.assertPublicHttpUrl(w.url);
+    } catch (err) {
+      const msg = String(err.message || 'Webhook URL is blocked.').slice(0, 160);
+      store.updateWebhook({ lastError: msg });
+      return { ok: false, error: msg };
+    }
+    try {
       const res = await fetch(w.url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'user-agent': 'LilanHQ-Webhook/1.0' },
         body: JSON.stringify(payload || {}),
+        redirect: 'error',
         signal: AbortSignal.timeout(6000)
       });
       if (!res.ok) {
@@ -1728,11 +1737,15 @@ function createApp(opts) {
     const action = seg[2] || '';
     const route = seg.join('/');
 
-    if (method !== 'GET' && method !== 'HEAD' && req.headers.origin) {
-      try {
-        const o = new URL(req.headers.origin);
-        if (o.host !== String(req.headers.host || '')) return json(res, 403, { error: 'Cross-origin request blocked.' });
-      } catch (_) { return json(res, 403, { error: 'Bad origin.' }); }
+    if (method !== 'GET' && method !== 'HEAD') {
+      const site = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+      if (site === 'cross-site') return json(res, 403, { error: 'Cross-site request blocked.' });
+      if (req.headers.origin) {
+        try {
+          const o = new URL(req.headers.origin);
+          if (o.host !== String(req.headers.host || '')) return json(res, 403, { error: 'Cross-origin request blocked.' });
+        } catch (_) { return json(res, 403, { error: 'Bad origin.' }); }
+      }
     }
 
     const authState = store.getAuth();
@@ -1741,12 +1754,16 @@ function createApp(opts) {
     const me = currentAuth(req);
     const ctx = storeCtx.getStore();
     const isDemoCtx = Boolean(ctx && ctx.demo);
+    // The public demo workspace is sandboxed: no outbound requests, credentials, staff, backups or workspace wipes.
+    if (isDemoCtx && /^(webhook\/|connect\/|gmail\/|gbp\/|gcal\/|sms\/|whatsapp\/|channels\/|staff|backup|workspace\/clear|workspace\/import|settings\/preset|push\/subscribe|push\/unsubscribe|push\/test)/.test(route)) {
+      return json(res, 403, { error: 'That is not available in the demo workspace.' });
+    }
     // Hosted / proxied instances must finish first-run setup (owner account + setup token) before the workspace API opens.
     if (!isDemoCtx && !authState.email && setupTokenRequired(req) && !isPublicRoute) return json(res, 401, { error: 'Complete first-run setup first.', setupRequired: true });
     if (authState.email && !isPublicRoute && !me.authed) return json(res, 401, { error: 'Please sign in.' });
     if (authState.email && me.authed) {
-      const ownerOnly = route === 'staff' || route.indexOf('staff/') === 0 || route === 'backup' || route.indexOf('backup/') === 0;
-      const adminOnly = ownerOnly || (method === 'PUT' && route === 'settings') || (method === 'PUT' && route === 'catalogue') || (method === 'POST' && route === 'settings/preset') || route === 'workspace/import' || route.indexOf('gmail/') === 0 || route.indexOf('connect/') === 0 || route.indexOf('sms/') === 0 || route.indexOf('whatsapp/') === 0 || route.indexOf('webhook/') === 0 || route === 'gcal/sync' || route === 'gcal/disconnect' || route === 'gbp/sync' || route === 'gbp/disconnect';
+      const ownerOnly = route === 'staff' || route.indexOf('staff/') === 0 || route === 'backup' || route.indexOf('backup/') === 0 || route === 'workspace/clear';
+      const adminOnly = ownerOnly || (method === 'PUT' && route === 'settings') || (route === 'catalogue' && method !== 'GET') || (method === 'POST' && route === 'settings/preset') || route === 'workspace/import' || route.indexOf('gmail/') === 0 || route.indexOf('connect/') === 0 || route.indexOf('sms/') === 0 || route.indexOf('whatsapp/') === 0 || route.indexOf('webhook/') === 0 || route === 'gcal/sync' || route === 'gcal/disconnect' || route === 'gbp/sync' || route === 'gbp/disconnect' || route === 'push/subscribe' || route === 'push/unsubscribe' || route === 'push/test';
       if (ownerOnly && me.role !== 'owner') return json(res, 403, { error: 'Only the owner can do that.' });
       if (adminOnly && me.role === 'staff') return json(res, 403, { error: 'Your role cannot change settings or integrations.' });
     }
@@ -2136,6 +2153,9 @@ function createApp(opts) {
         const u = body.url.trim();
         if (u && !/^https?:\/\/\S+$/i.test(u)) return json(res, 400, { error: 'Webhook URL must start with http:// or https://.' });
         if (tooLong(u, 500)) return json(res, 400, { error: 'Webhook URL is too long.' });
+        if (u) {
+          try { netLib.checkPublicUrlLiteral(u); } catch (err) { return json(res, 400, { error: err.message }); }
+        }
         patch.url = u;
       }
       if (body.enabled !== undefined) {
@@ -2260,7 +2280,8 @@ function createApp(opts) {
 
     if (method === 'POST' && route === 'settings/preset') {
       const body = await readBody(req);
-      const p = PRESETS[String(body.trade || '')];
+      const tradeKey = String(body.trade || '');
+      const p = Object.prototype.hasOwnProperty.call(PRESETS, tradeKey) ? PRESETS[tradeKey] : null;
       if (!p) return json(res, 400, { error: 'Unknown trade preset.' });
       // Only a brand-new install (setup wizard not finished yet) may swap the sample inbox for trade samples;
       // an existing business applying a preset keeps all its leads, quotes and emails.
@@ -2382,6 +2403,8 @@ function createApp(opts) {
 
     if (method === 'PUT' && route === 'settings') {
       const body = await readBody(req);
+      // The public demo can edit the sample workspace, but never save AI keys / custom endpoints (no outbound calls from demo).
+      if (isDemoCtx) { delete body.aiKey; delete body.aiBaseUrl; delete body.clearAiKey; delete body.aiProvider; }
       const strKeys = ['businessName', 'phone', 'tone', 'signature', 'rules', 'model', 'aiKey', 'businessEmail', 'address', 'currency', 'accent'];
       for (const k of strKeys) {
         if (body[k] !== undefined && typeof body[k] !== 'string') return json(res, 400, { error: 'Invalid value for ' + k + '.' });
@@ -2395,6 +2418,9 @@ function createApp(opts) {
       if (body.aiBaseUrl !== undefined && typeof body.aiBaseUrl !== 'string') return json(res, 400, { error: 'Invalid AI base URL.' });
       if (typeof body.aiBaseUrl === 'string' && body.aiBaseUrl.trim() && !/^https?:\/\/\S+$/i.test(body.aiBaseUrl.trim())) return json(res, 400, { error: 'AI base URL must start with http:// or https://.' });
       if (typeof body.aiBaseUrl === 'string' && body.aiBaseUrl.trim().length > 300) return json(res, 400, { error: 'AI base URL is too long (max 300 characters).' });
+      if (typeof body.aiBaseUrl === 'string' && body.aiBaseUrl.trim()) {
+        try { netLib.checkPublicUrlLiteral(body.aiBaseUrl.trim()); } catch (err) { return json(res, 400, { error: err.message }); }
+      }
       if (typeof body.tone === 'string' && !TONE_SET.has(body.tone.trim())) return json(res, 400, { error: 'Unknown tone of voice.' });
       if (typeof body.accent === 'string' && ['blue', 'violet', 'emerald', 'rose', 'amber'].indexOf(body.accent.trim()) === -1) return json(res, 400, { error: 'Unknown accent colour.' });
       if (typeof body.businessName === 'string' && !body.businessName.trim()) return json(res, 400, { error: 'Business name is required.' });

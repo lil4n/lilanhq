@@ -1506,6 +1506,8 @@ test('Review request draft + mark sent logs activity; outbound webhook posts on 
   });
   await new Promise((r) => mock.listen(0, '127.0.0.1', r));
   const hookUrl = 'http://127.0.0.1:' + mock.address().port + '/hook';
+  const prevAllowPrivate = process.env.LHQ_ALLOW_PRIVATE_OUTBOUND;
+  process.env.LHQ_ALLOW_PRIVATE_OUTBOUND = '1'; // the test webhook receiver runs on loopback
   try {
     await withServer(async (base) => {
       const bad = await sendJson(base, '/api/settings', 'PUT', { reviewLink: 'not-a-url' });
@@ -1543,6 +1545,7 @@ test('Review request draft + mark sent logs activity; outbound webhook posts on 
       assert.ok(hooks.some((h) => h.event === 'new_lead' && /Hook Hannah/.test(h.title)), 'intake triggers outbound webhook');
     });
   } finally {
+    if (prevAllowPrivate === undefined) delete process.env.LHQ_ALLOW_PRIVATE_OUTBOUND; else process.env.LHQ_ALLOW_PRIVATE_OUTBOUND = prevAllowPrivate;
     await new Promise((r) => mock.close(r));
   }
 });
@@ -1625,8 +1628,13 @@ test('Staff & roles: owner adds staff/manager, permissions enforced, deactivate 
     assert.equal((await sendJson(base, '/api/settings', 'PUT', { businessName: 'Hacked' }, { cookie: staffCookie })).res.status, 403);
     assert.equal((await fetch(base + '/api/staff', { headers: { cookie: staffCookie } })).status, 403);
     assert.equal((await sendJson(base, '/api/backup/now', 'POST', {}, { cookie: staffCookie })).res.status, 403);
+    assert.equal((await sendJson(base, '/api/catalogue', 'POST', { name: 'Hacked service', price: 1 }, { cookie: staffCookie })).res.status, 403);
+    assert.equal((await sendJson(base, '/api/catalogue', 'PUT', { items: [{ name: 'Hacked', price: 1 }] }, { cookie: staffCookie })).res.status, 403);
+    assert.equal((await sendJson(base, '/api/workspace/clear', 'POST', {}, { cookie: staffCookie })).res.status, 403);
+    assert.equal((await sendJson(base, '/api/push/subscribe', 'POST', { subscription: { endpoint: 'https://example.com/push', keys: { p256dh: 'abc', auth: 'def' } } }, { cookie: staffCookie })).res.status, 403);
     const mgrLogin = await sendJson(base, '/api/auth/login', 'POST', { email: 'mia@example.com', password: 'managerpass1' });
     const mgrCookie = (mgrLogin.res.headers.get('set-cookie') || '').split(';')[0];
+    assert.equal((await sendJson(base, '/api/workspace/clear', 'POST', {}, { cookie: mgrCookie })).res.status, 403);
     assert.equal((await sendJson(base, '/api/settings', 'PUT', { businessName: 'New Name' }, { cookie: mgrCookie })).res.status, 200);
     assert.equal((await fetch(base + '/api/staff', { headers: { cookie: mgrCookie } })).status, 403);
     const ch = await sendJson(base, '/api/auth/change-password', 'POST', { current: 'staffpass1', next: 'staffpass2' }, { cookie: staffCookie });
@@ -2506,5 +2514,66 @@ test('Demo workspace state exposes seeded quotes and bookings (with per-visitor 
     const r2 = await fetch(base + '/demo', { redirect: 'manual' });
     const cookie2 = String(r2.headers.get('set-cookie') || '').split(';')[0];
     assert.notEqual(cookie2, cookie);
+  });
+});
+
+/* ---------------- Security hardening (round 6) ---------------- */
+
+test('Security: webhook + custom AI URLs reject private, loopback, link-local and metadata targets (SSRF guard)', async () => {
+  await withServer(async (base) => {
+    for (const url of ['http://127.0.0.1:8899/hook', 'http://localhost/hook', 'http://169.254.169.254/latest/meta-data', 'http://10.0.0.5/x', 'http://192.168.1.10/x', 'http://[::1]/x', 'ftp://example.com/x']) {
+      const r = await sendJson(base, '/api/webhook/config', 'POST', { url, enabled: true });
+      assert.equal(r.res.status, 400, 'should reject ' + url);
+    }
+    const saved = await getJson(base, '/api/state');
+    assert.equal(saved.data.webhook.configured, false);
+    const aiLib = require('../server/lib/ai.js');
+    const prevBase = process.env.AI_API_BASE;
+    delete process.env.AI_API_BASE;
+    let called = false;
+    const mockFetch = async () => { called = true; return { ok: true, text: async () => '{}' }; };
+    try {
+      await assert.rejects(
+        () => aiLib.generate('hi', { aiProvider: 'custom', aiKey: 'sk-test', model: 'm', aiBaseUrl: 'http://127.0.0.1:9/v1' }, { fetchImpl: mockFetch }),
+        /private address|blocked/i
+      );
+      assert.equal(called, false, 'no outbound fetch to a private AI endpoint');
+    } finally {
+      if (prevBase !== undefined) process.env.AI_API_BASE = prevBase;
+    }
+  });
+});
+
+test('Security: public demo workspace cannot trigger outbound requests or save AI keys / base URLs', async () => {
+  await withServer(async (base) => {
+    const r = await fetch(base + '/demo', { redirect: 'manual' });
+    const cookie = String(r.headers.get('set-cookie') || '').split(';')[0];
+    const demo = { cookie, 'x-lhq-demo': '1' };
+    assert.equal((await sendJson(base, '/api/webhook/config', 'POST', { url: 'https://example.com/hook', enabled: true }, demo)).res.status, 403);
+    assert.equal((await sendJson(base, '/api/webhook/test', 'POST', {}, demo)).res.status, 403);
+    assert.equal((await sendJson(base, '/api/push/subscribe', 'POST', { subscription: { endpoint: 'https://example.com/p', keys: { p256dh: 'a', auth: 'b' } } }, demo)).res.status, 403);
+    const put = await sendJson(base, '/api/settings', 'PUT', { businessName: 'Demo Co', aiKey: 'sk-evil', aiBaseUrl: 'http://127.0.0.1:9/v1', aiProvider: 'custom' }, demo);
+    assert.equal(put.res.status, 200);
+    assert.equal(put.data.settings.businessName, 'Demo Co', 'demo can still edit harmless settings');
+    assert.equal(put.data.settings.hasKey, false, 'demo cannot save an AI key');
+    assert.equal(put.data.settings.aiBaseUrl, '', 'demo cannot save an AI base URL');
+  });
+});
+
+test('Security: preset prototype keys rejected, public ids are full UUIDs, cross-site fetch metadata blocked', async () => {
+  await withServer(async (base) => {
+    assert.equal((await sendJson(base, '/api/settings/preset', 'POST', { trade: '__proto__' })).res.status, 400);
+    assert.equal((await sendJson(base, '/api/settings/preset', 'POST', { trade: 'constructor' })).res.status, 400);
+    const created = await sendJson(base, '/api/reviews', 'POST', { author: 'ID Test', rating: 5, text: 'Fixed the leak quickly and left everything tidy.' });
+    assert.equal(created.res.status, 201);
+    const rid = created.data.review ? created.data.review.id : created.data.item.id;
+    assert.match(rid, /^r_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    const r = await fetch(base + '/demo', { redirect: 'manual' });
+    const cookie = String(r.headers.get('set-cookie') || '').split(';')[0];
+    const st = await (await fetch(base + '/api/state', { headers: { cookie, 'x-lhq-demo': '1' } })).json();
+    assert.match(st.quotes[0].id, /^q_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    assert.match(st.leads[0].id, /^l_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    const cross = await sendJson(base, '/api/notifications/read', 'POST', {}, { 'sec-fetch-site': 'cross-site' });
+    assert.equal(cross.res.status, 403);
   });
 });

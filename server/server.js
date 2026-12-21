@@ -27,6 +27,7 @@ const gbpLib = require('./lib/gbp');
 const pdftext = require('./lib/pdftext');
 const aiLib = require('./lib/ai');
 const netLib = require('./lib/net');
+const stateSyncLib = require('./lib/state-sync');
 const { PRESETS, PLUMBER } = require('./lib/presets');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -317,7 +318,10 @@ function docStats(docs) {
 function createApp(opts) {
   const options = opts || {};
   const dataDirResolved = options.dataDir || process.env.DATA_DIR || path.join(__dirname, 'data');
-  const mainStore = createStore(dataDirResolved);
+  // Free hosts wipe the disk on sleep/redeploy: when STATE_GH_REPO + STATE_GH_TOKEN are set, every save is mirrored
+  // to a private GitHub repo (and restored on boot) so the workspace survives. Demo stores never sync.
+  const stateSync = stateSyncLib.makeSync(dataDirResolved);
+  const mainStore = createStore(dataDirResolved, { onSave: stateSync.enabled ? function () { stateSync.schedulePush(); } : null });
   const storeCtx = new AsyncLocalStorage();
   const store = new Proxy({}, {
     get(_t, prop) {
@@ -2501,7 +2505,9 @@ function createApp(opts) {
 
     if (method === 'GET' && route === 'health') {
       const s = store.getSettings();
-      return json(res, 200, { ok: true, app: 'lilanhq', mode: s.aiKey ? 'ai' : 'template', modules: ['reviews', 'emails', 'leads', 'quotes', 'documents'], time: Date.now() });
+      const st = stateSync.enabled ? stateSync.status() : { enabled: false };
+      const syncInfo = { enabled: !!st.enabled, encrypted: !!st.encrypted, paused: !!st.paused, pending: !!st.pending, lastPushAt: st.lastPushAt || 0, lastPullAt: st.lastPullAt || 0, lastError: st.lastError || '' };
+      return json(res, 200, { ok: true, app: 'lilanhq', mode: s.aiKey ? 'ai' : 'template', modules: ['reviews', 'emails', 'leads', 'quotes', 'documents'], time: Date.now(), stateSync: syncInfo });
     }
     if (method === 'GET' && route === 'public-info') {
       const s = store.getSettings();
@@ -2997,10 +3003,39 @@ function createApp(opts) {
 if (require.main === module) {
   const PORT = Number(process.env.PORT || 8899);
   const HOST = process.env.HOST || '127.0.0.1';
-  const { server } = createApp();
-  server.listen(PORT, HOST, () => {
-    console.log('LilanHQ running at http://' + (HOST === '0.0.0.0' ? '127.0.0.1' : HOST) + ':' + PORT + '/');
-    console.log('Dashboard: http://' + (HOST === '0.0.0.0' ? '127.0.0.1' : HOST) + ':' + PORT + '/app');
+  const dataDir = process.env.DATA_DIR || path.join(__dirname, 'data');
+  // Pull the mirrored store from GitHub (when configured) BEFORE loading the store / bootstrapping,
+  // so a freshly restarted free host comes back with its real workspace instead of a blank one.
+  const bootSync = stateSyncLib.makeSync(dataDir);
+  const hydrate = bootSync.enabled
+    ? bootSync.pull().then(function (r) {
+        if (r.ok) {
+          stateSyncLib.setPaused('');
+          console.log('[lilanhq] State sync: ' + (r.found ? 'restored store from GitHub (' + r.bytes + ' bytes)' : 'no saved state in GitHub yet - starting fresh and will mirror from now on'));
+        } else {
+          stateSyncLib.setPaused(r.error || 'pull failed');
+          console.log('[lilanhq] State sync: pull failed, running read-only for the mirror - ' + (r.error || 'unknown error'));
+        }
+      }).catch(function (err) {
+        stateSyncLib.setPaused(String((err && err.message) || err));
+        console.log('[lilanhq] State sync: pull failed - ' + ((err && err.message) || err));
+      })
+    : Promise.resolve();
+  hydrate.then(function () {
+    const { server } = createApp();
+    server.listen(PORT, HOST, () => {
+      console.log('LilanHQ running at http://' + (HOST === '0.0.0.0' ? '127.0.0.1' : HOST) + ':' + PORT + '/');
+      console.log('Dashboard: http://' + (HOST === '0.0.0.0' ? '127.0.0.1' : HOST) + ':' + PORT + '/app');
+      if (bootSync.enabled) {
+        // If the remote copy was missing or a pull failed, retry the pull periodically until it works;
+        // once it succeeds, pushes resume. (Pushes stay paused while the last pull failed so we never overwrite good data.)
+        const retry = setInterval(function () {
+          if (!stateSyncLib.isPaused()) { clearInterval(retry); return; }
+          bootSync.pull().then(function (r) { if (r.ok) { stateSyncLib.setPaused(''); console.log('[lilanhq] State sync: pull recovered - mirroring enabled'); clearInterval(retry); } }).catch(function () {});
+        }, 120000);
+        if (retry.unref) retry.unref();
+      }
+    });
   });
 }
 

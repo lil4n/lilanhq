@@ -316,7 +316,8 @@ function migrateLegacyIds(st) {
   return changed;
 }
 
-function createStore(dataDir) {
+function createStore(dataDir, createOpts) {
+  const hooks = createOpts || {};
   fs.mkdirSync(dataDir, { recursive: true });
   const file = path.join(dataDir, 'store.json');
   let state = null;
@@ -335,6 +336,7 @@ function createStore(dataDir) {
     const tmp = file + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
     fs.renameSync(tmp, file);
+    if (typeof hooks.onSave === 'function') { try { hooks.onSave(); } catch (_) {} }
   }
 
   function load() {

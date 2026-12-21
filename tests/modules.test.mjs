@@ -3137,3 +3137,114 @@ test('Round 16: hosted https Gmail OAuth derives its public https callback from 
     await new Promise((r) => mock.close(r));
   }
 });
+
+test('Round 18: GitHub state mirror - encrypted push on save, pull restores a wiped workspace after restart, pause protects remote on bad pull', async () => {
+  const http = await import('node:http');
+  const { spawn } = await import('node:child_process');
+  const syncLib = require('../server/lib/state-sync.js');
+  // crypto roundtrip
+  const enc = syncLib.encrypt('{"hello":"world"}', 'secret-key');
+  assert.ok(!enc.includes('hello'), 'encrypted payload does not leak plaintext');
+  assert.equal(syncLib.decrypt(enc, 'secret-key'), '{"hello":"world"}');
+  assert.throws(() => syncLib.decrypt(enc, 'wrong-key'));
+
+  // tiny GitHub contents API mock
+  let remote = null; // { sha, text }
+  let shaN = 0;
+  const puts = [];
+  const mock = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://localhost');
+    const chunks = []; req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      const body = Buffer.concat(chunks).toString('utf8');
+      const ok = (code, o) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+      if (!u.pathname.startsWith('/repos/lil4n/secret-repo/contents/')) return ok(404, { message: 'Not Found' });
+      if (req.method === 'GET') {
+        if (!remote) return ok(404, { message: 'Not Found' });
+        return ok(200, { sha: remote.sha, size: remote.text.length, encoding: 'base64', content: Buffer.from(remote.text, 'utf8').toString('base64').replace(/(.{60})/g, '$1\n') });
+      }
+      if (req.method === 'PUT') {
+        let j = {}; try { j = JSON.parse(body); } catch (_) {}
+        puts.push(j);
+        if (remote && j.sha !== remote.sha) return ok(409, { message: 'sha does not match' });
+        if (remote && !j.sha) return ok(422, { message: 'sha missing' });
+        if (j.branch && j.branch !== 'main') return ok(422, { message: 'branch not found' });
+        remote = { sha: 'sha' + (++shaN), text: Buffer.from(String(j.content || ''), 'base64').toString('utf8') };
+        return ok(201, { content: { sha: remote.sha } });
+      }
+      ok(405, {});
+    });
+  });
+  await new Promise((r) => mock.listen(0, '127.0.0.1', r));
+  const mockBase = 'http://127.0.0.1:' + mock.address().port;
+  const prev = { repo: process.env.STATE_GH_REPO, token: process.env.STATE_GH_TOKEN, api: process.env.STATE_GH_API_BASE, key: process.env.STATE_SYNC_KEY, deb: process.env.STATE_SYNC_DEBOUNCE_MS };
+  process.env.STATE_GH_REPO = 'lil4n/secret-repo';
+  process.env.STATE_GH_TOKEN = 'ghp_test_token';
+  process.env.STATE_GH_API_BASE = mockBase;
+  process.env.STATE_SYNC_KEY = 'unit-test-key';
+  process.env.STATE_SYNC_DEBOUNCE_MS = '40';
+  const repoRoot = path.resolve(new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+  try {
+    await withServer(async (base) => {
+      // A change in the workspace gets mirrored to GitHub (encrypted) shortly after the save
+      const put = await sendJson(base, '/api/settings', 'PUT', { businessName: 'Mirror Plumbing' });
+      assert.equal(put.res.status, 200);
+      await new Promise((r) => setTimeout(r, 400));
+      assert.ok(remote, 'store was pushed to the GitHub mock');
+      assert.ok(!remote.text.includes('Mirror Plumbing'), 'mirrored file is encrypted at rest');
+      const dec = JSON.parse(syncLib.decrypt(remote.text, 'unit-test-key'));
+      assert.equal(dec.settings.businessName, 'Mirror Plumbing');
+      // The app is in sync mode and reports it on /api/health without leaking the repo name
+      const health = await (await fetch(base + '/api/health')).json();
+      assert.equal(health.stateSync.enabled, true);
+      assert.equal(health.stateSync.encrypted, true);
+      assert.equal(health.stateSync.paused, false);
+      assert.ok(!JSON.stringify(health).includes('secret-repo'), 'health does not expose the repo name');
+    });
+
+    // Full boot path: spawn the real server on a brand-new empty DATA_DIR -> it pulls the workspace back from GitHub
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lhq-sync-boot-'));
+    const port = 21000 + Math.floor(Math.random() * 20000);
+    const childEnv = Object.assign({}, process.env, { PORT: String(port), HOST: '127.0.0.1', DATA_DIR: dataDir });
+    delete childEnv.SETUP_TOKEN;
+    const child = spawn(process.execPath, ['server/server.js'], { cwd: repoRoot, env: childEnv, stdio: 'ignore' });
+    let out = '';
+    try {
+      let up = false;
+      for (let i = 0; i < 60; i++) {
+        await new Promise((r) => setTimeout(r, 150));
+        try { const r = await fetch('http://127.0.0.1:' + port + '/api/health'); if (r.ok) { up = true; break; } } catch (_) {}
+      }
+      assert.ok(up, 'spawned server came up');
+      const st = await (await fetch('http://127.0.0.1:' + port + '/api/state')).json();
+      assert.equal(st.settings.businessName, 'Mirror Plumbing', 'wiped host restored the workspace from GitHub on boot');
+      const h2 = await (await fetch('http://127.0.0.1:' + port + '/api/health')).json();
+      assert.equal(h2.stateSync.enabled, true, 'boot sync is active');
+      assert.equal(h2.stateSync.paused, false, 'boot pull succeeded so mirroring is live');
+      assert.equal(h2.stateSync.lastError, '');
+    } finally {
+      try { child.kill(); } catch (_) {}
+      await new Promise((r) => setTimeout(r, 300));
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+
+    // Safety: while paused (e.g. boot pull failed / wrong key), pushes are refused so good remote data cannot be overwritten
+    syncLib.setPaused('simulated pull failure');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lhq-sync-paused-'));
+    const s = syncLib.makeSync(dir);
+    fs.writeFileSync(path.join(dir, 'store.json'), '{"reviews":[]}');
+    const r = await s.pushNow();
+    assert.equal(r.ok, false);
+    assert.match(r.error, /paused/i);
+    syncLib.setPaused('');
+    fs.rmSync(dir, { recursive: true, force: true });
+  } finally {
+    syncLib.setPaused('');
+    if (prev.repo === undefined) delete process.env.STATE_GH_REPO; else process.env.STATE_GH_REPO = prev.repo;
+    if (prev.token === undefined) delete process.env.STATE_GH_TOKEN; else process.env.STATE_GH_TOKEN = prev.token;
+    if (prev.api === undefined) delete process.env.STATE_GH_API_BASE; else process.env.STATE_GH_API_BASE = prev.api;
+    if (prev.key === undefined) delete process.env.STATE_SYNC_KEY; else process.env.STATE_SYNC_KEY = prev.key;
+    if (prev.deb === undefined) delete process.env.STATE_SYNC_DEBOUNCE_MS; else process.env.STATE_SYNC_DEBOUNCE_MS = prev.deb;
+    await new Promise((r) => mock.close(r));
+  }
+});

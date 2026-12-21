@@ -653,11 +653,11 @@ test('regenerate endpoints return a visibly different draft each time', async ()
     const r2 = await sendJson(base, '/api/reviews/' + rid + '/regenerate', 'POST', {});
     assert.notEqual(r2.data.review.draft, r1.data.review.draft);
     assert.equal(r2.data.review.draftGen, 2);
-    // The review template cycle is 12 variants long, so the 12th regenerate returns to the original draft.
+    // The review template cycle is 20 variants long (10 bodies x 2 tone openers), so the 20th regenerate returns to the original draft.
     let last = r2;
-    for (let i = 0; i < 10; i++) last = await sendJson(base, '/api/reviews/' + rid + '/regenerate', 'POST', {});
+    for (let i = 0; i < 18; i++) last = await sendJson(base, '/api/reviews/' + rid + '/regenerate', 'POST', {});
     assert.equal(last.data.review.draft, before);
-    assert.equal(last.data.review.draftGen, 12);
+    assert.equal(last.data.review.draftGen, 20);
 
     const eid = s0.emails[0].id;
     const eb = s0.emails[0].draft;
@@ -737,34 +737,46 @@ test('review fixes: catalogue delete guard, trimmed tone, empty businessName, le
   assert.equal(leads.temperatureOf({ message: 'I have a toothache and need an appointment this week.' }), 'hot');
 });
 
-test('template variant cycles give 12 review, 9 email, 6 lead and 4 follow-up distinct drafts', () => {
-  const revSet = new Set();
-  for (let v = 0; v < 12; v++) {
-    const out = templateReply({ author: 'Sophie Turner', rating: 4, text: 'x' }, { ...baseSettings, tone: 'friendly' }, v);
-    assert.ok(!/\{|\}|undefined/.test(out));
-    revSet.add(out);
+test('template variant cycles give 10 distinct review, email, lead and follow-up templates each', () => {
+  for (const rating of [1, 2, 3, 4, 5]) {
+    const revSet = new Set();
+    for (let v = 0; v < 10; v++) {
+      const out = templateReply({ author: 'Sophie Turner', rating, text: 'x' }, { ...baseSettings, tone: 'friendly' }, v);
+      assert.ok(!/\{|\}|undefined/.test(out));
+      revSet.add(out);
+    }
+    assert.equal(revSet.size, 10, 'review rating ' + rating + ' has 10 distinct templates');
   }
-  assert.equal(revSet.size, 12);
 
-  const emailSet = new Set();
-  for (let v = 0; v < 9; v++) {
-    const out = emails.templateEmailReply({ fromName: 'Rachel', subject: 'Appointment', body: 'Can I book next week?' }, baseSettings, v);
-    assert.match(out, /Harbour Dental Studio/);
-    emailSet.add(out);
+  for (const sample of [
+    { fromName: 'Rachel', subject: 'Appointment', body: 'Can I book next week?' },
+    { fromName: 'Niall', subject: 'Question about prices', body: 'How much is the whitening course?' },
+    { fromName: 'Grace', subject: 'Unhappy with my visit', body: 'I am really disappointed and unhappy.' },
+    { fromName: 'Owen', subject: 'Hello', body: 'Do you offer payment plans?' },
+    { fromName: 'Sam', subject: 'Just saying hi', body: 'Thanks for everything.' }
+  ]) {
+    const emailSet = new Set();
+    for (let v = 0; v < 10; v++) {
+      const out = emails.templateEmailReply(sample, baseSettings, v);
+      assert.match(out, /Harbour Dental Studio/);
+      emailSet.add(out);
+    }
+    assert.equal(emailSet.size, 10, 'email category has 10 distinct templates: ' + sample.subject);
   }
-  assert.equal(emailSet.size, 9);
 
-  const leadSet = new Set();
-  for (let v = 0; v < 6; v++) {
-    const out = leads.templateLeadReply({ name: 'Sarah Mitchell', message: 'Toothache this week' }, baseSettings, v);
-    assert.match(out, /Sarah/);
-    leadSet.add(out);
+  for (const [label, message] of [['hot', 'Toothache this week, can I come today?'], ['warm', 'Can you send some info about a check-up?'], ['cold', 'Just looking around for now, next year maybe.']]) {
+    const leadSet = new Set();
+    for (let v = 0; v < 10; v++) {
+      const out = leads.templateLeadReply({ name: 'Sarah Mitchell', message }, baseSettings, v);
+      assert.match(out, /Sarah/);
+      leadSet.add(out);
+    }
+    assert.equal(leadSet.size, 10, 'lead ' + label + ' has 10 distinct templates');
   }
-  assert.equal(leadSet.size, 6);
 
   const fuSet = new Set();
-  for (let v = 0; v < 4; v++) fuSet.add(leads.templateFollowUp({ name: 'Sarah', message: 'x' }, baseSettings, v));
-  assert.equal(fuSet.size, 4);
+  for (let v = 0; v < 10; v++) fuSet.add(leads.templateFollowUp({ name: 'Sarah', message: 'x' }, baseSettings, v));
+  assert.equal(fuSet.size, 10, 'follow-up has 10 distinct templates');
 });
 
 test('accent colour setting validates and persists', async () => {
@@ -2297,4 +2309,119 @@ test('Static media: mp4 Range requests, video MIME, captions, /app.html redirect
     const bad = await sendJson(base, '/api/settings', 'PUT', { linksShared: 'yes' });
     assert.equal(bad.res.status, 400);
   });
+});
+
+test('AI providers: OpenAI-compatible, Anthropic and Gemini dispatch, custom base URL, settings validation', async () => {
+  const http = await import('node:http');
+  const seen = [];
+  const mock = http.createServer((req, res) => {
+    const chunks = []; req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      const body = Buffer.concat(chunks).toString('utf8');
+      seen.push({ url: req.url, headers: req.headers, body: body ? JSON.parse(body) : null });
+      const json = (o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+      if (/\/chat\/completions$/.test(req.url)) return json({ choices: [{ message: { content: 'OpenAI style reply' } }] });
+      if (/\/messages$/.test(req.url)) return json({ content: [{ type: 'text', text: 'Anthropic style reply' }] });
+      if (/generateContent/.test(req.url)) return json({ candidates: [{ content: { parts: [{ text: 'Gemini style reply' }] } }] });
+      res.writeHead(404); res.end('{}');
+    });
+  });
+  await new Promise((r) => mock.listen(0, '127.0.0.1', r));
+  const prev = process.env.AI_API_BASE;
+  process.env.AI_API_BASE = 'http://127.0.0.1:' + mock.address().port;
+  try {
+    const ai = require('../server/lib/ai.js');
+    const { draftReply } = require('../server/lib/reply.js');
+    let r = await draftReply({ author: 'Sam', rating: 5, text: 'Great' }, { ...baseSettings, aiKey: 'sk-test', aiProvider: 'openai', model: 'gpt-4o-mini' }, {});
+    assert.equal(r.source, 'ai');
+    assert.match(r.draft, /OpenAI style reply/);
+    assert.match(r.note, /OpenAI/);
+    assert.match(seen[seen.length - 1].url, /\/chat\/completions$/);
+    assert.equal(seen[seen.length - 1].headers.authorization, 'Bearer sk-test');
+    assert.equal(seen[seen.length - 1].body.model, 'gpt-4o-mini');
+    r = await draftReply({ author: 'Sam', rating: 5, text: 'Great' }, { ...baseSettings, aiKey: 'sk-ant-test', aiProvider: 'anthropic', model: 'claude-3-5-haiku-latest' }, {});
+    assert.equal(r.source, 'ai');
+    assert.match(r.draft, /Anthropic style reply/);
+    assert.equal(seen[seen.length - 1].headers['x-api-key'], 'sk-ant-test');
+    assert.equal(seen[seen.length - 1].headers['anthropic-version'], '2023-06-01');
+    r = await draftReply({ author: 'Sam', rating: 5, text: 'Great' }, { ...baseSettings, aiKey: 'AIza-test', aiProvider: 'gemini', model: 'gemini-3.1-flash-lite' }, {});
+    assert.match(r.draft, /Gemini style reply/);
+    assert.match(seen[seen.length - 1].url, /generateContent/);
+    const savedBase = process.env.AI_API_BASE;
+    delete process.env.AI_API_BASE;
+    await assert.rejects(() => ai.generate('hi', { aiKey: 'k', aiProvider: 'custom', aiBaseUrl: '' }), /base URL/i);
+    process.env.AI_API_BASE = savedBase;
+    await withServer(async (base) => {
+      const bad = await sendJson(base, '/api/settings', 'PUT', { aiProvider: 'not-a-provider' });
+      assert.equal(bad.res.status, 400);
+      const badBase = await sendJson(base, '/api/settings', 'PUT', { aiProvider: 'custom', aiBaseUrl: 'ftp://x' });
+      assert.equal(badBase.res.status, 400);
+      const ok = await sendJson(base, '/api/settings', 'PUT', { aiProvider: 'openai', model: 'gpt-4o-mini', aiKey: 'sk-live-test' });
+      assert.equal(ok.res.status, 200);
+      assert.equal(ok.data.settings.aiProvider, 'openai');
+      assert.equal(ok.data.settings.model, 'gpt-4o-mini');
+      assert.equal(ok.data.settings.hasKey, true);
+      assert.ok(!JSON.stringify(ok.data).includes('sk-live-test'));
+    });
+  } finally {
+    if (prev === undefined) delete process.env.AI_API_BASE; else process.env.AI_API_BASE = prev;
+    await new Promise((r) => mock.close(r));
+  }
+});
+
+test('Quote email: sends the quote through Gmail, marks a draft as sent, and refuses when Gmail is not connected', async () => {
+  await withServer(async (base) => {
+    const q = await sendJson(base, '/api/quotes', 'POST', { customerName: 'Aoife Byrne', customerEmail: 'aoife@example.com', notes: '', items: [{ id: 'c1', qty: 1 }] });
+    const qid = q.data.quote.id;
+    const noGmail = await sendJson(base, '/api/quotes/' + qid + '/email', 'POST', { text: 'Here is your quote.' });
+    assert.equal(noGmail.res.status, 409);
+  });
+  const http = await import('node:http');
+  const sent = [];
+  const mock = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://localhost');
+    const chunks = []; req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      const body = Buffer.concat(chunks).toString('utf8');
+      const jsonOut = (o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+      if (u.pathname === '/auth') { res.writeHead(302, { location: u.searchParams.get('redirect_uri') + '?code=QEMAIL&state=' + encodeURIComponent(u.searchParams.get('state')) }); return res.end(); }
+      if (u.pathname === '/token') return jsonOut({ access_token: 'q-access', refresh_token: 'q-refresh', expires_in: 3600 });
+      if (u.pathname === '/revoke') return jsonOut({});
+      if (u.pathname === '/gmail/v1/users/me/profile') return jsonOut({ emailAddress: 'owner@gmail.com' });
+      if (u.pathname === '/gmail/v1/users/me/messages/send') { sent.push(JSON.parse(body)); return jsonOut({ id: 'sent-q-1' }); }
+      res.writeHead(404); res.end('{}');
+    });
+  });
+  await new Promise((r) => mock.listen(0, '127.0.0.1', r));
+  const mockBase = 'http://127.0.0.1:' + mock.address().port;
+  const prev = { a: process.env.GMAIL_AUTH_URL, t: process.env.GMAIL_TOKEN_URL, api: process.env.GMAIL_API_BASE, r: process.env.GMAIL_REVOKE_URL };
+  process.env.GMAIL_AUTH_URL = mockBase + '/auth'; process.env.GMAIL_TOKEN_URL = mockBase + '/token'; process.env.GMAIL_API_BASE = mockBase + '/gmail/v1'; process.env.GMAIL_REVOKE_URL = mockBase + '/revoke';
+  try {
+    await withServer(async (base) => {
+      await sendJson(base, '/api/gmail/config', 'POST', { clientId: 'cid', clientSecret: 'sec', redirectUri: base + '/api/connect/gmail/callback' });
+      const start = await fetch(base + '/api/connect/gmail/start', { redirect: 'manual' });
+      const authRes = await fetch(start.headers.get('location'), { redirect: 'manual' });
+      await fetch(authRes.headers.get('location'));
+      const q = await sendJson(base, '/api/quotes', 'POST', { customerName: 'Aoife Byrne', customerEmail: 'aoife@example.com', notes: '', items: [{ id: 'c1', qty: 1 }] });
+      const qid = q.data.quote.id;
+      const em = await sendJson(base, '/api/quotes/' + qid + '/email', 'POST', { text: 'Hi Aoife, here is your quote Q.' });
+      assert.equal(em.res.status, 200);
+      assert.equal(em.data.quote.status, 'sent');
+      assert.equal(em.data.quote.emailVia, 'gmail');
+      assert.ok(em.data.quote.followUpAt > Date.now(), 'sending the quote schedules a follow-up reminder');
+      assert.equal(sent.length, 1);
+      const raw = Buffer.from(sent[0].raw, 'base64url').toString('utf8');
+      assert.match(raw, /To: aoife@example\.com/);
+      assert.match(raw, /Subject: Quote Q-/);
+      const body = Buffer.from(raw.split('\r\n\r\n')[1] || '', 'base64').toString('utf8');
+      assert.match(body, /here is your quote Q/);
+      assert.ok(em.data.state.activity.some((a) => a.type === 'quote_sent' && a.itemId === qid && a.via === 'gmail'));
+    });
+  } finally {
+    if (prev.a === undefined) delete process.env.GMAIL_AUTH_URL; else process.env.GMAIL_AUTH_URL = prev.a;
+    if (prev.t === undefined) delete process.env.GMAIL_TOKEN_URL; else process.env.GMAIL_TOKEN_URL = prev.t;
+    if (prev.api === undefined) delete process.env.GMAIL_API_BASE; else process.env.GMAIL_API_BASE = prev.api;
+    if (prev.r === undefined) delete process.env.GMAIL_REVOKE_URL; else process.env.GMAIL_REVOKE_URL = prev.r;
+    await new Promise((r) => mock.close(r));
+  }
 });

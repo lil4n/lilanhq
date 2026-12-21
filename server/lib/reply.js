@@ -24,39 +24,18 @@ function cleanAiText(raw) {
   return t;
 }
 
-/* ---------- Low-level Gemini call ---------- */
+/* ---------- Low-level AI call (multi-provider, see server/lib/ai.js) ---------- */
+
+const aiLib = require('./ai');
 
 async function geminiGenerate(prompt, settings, opts) {
-  const fetchImpl = (opts && opts.fetchImpl) || globalThis.fetch;
-  const key = String(settings.aiKey || '').trim();
-  if (!key) throw Object.assign(new Error('No AI key saved'), { status: 0, noKey: true });
-  const model = String(settings.model || 'gemini-3.1-flash-lite').trim() || 'gemini-3.1-flash-lite';
-  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key);
-  const body = {
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    generationConfig: {
-      temperature: opts && opts.temperature !== undefined ? opts.temperature : 0.7,
-      maxOutputTokens: (opts && opts.maxOutputTokens) || 400
-    }
-  };
-  const res = await fetchImpl(url, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(opts && opts.timeoutMs ? opts.timeoutMs : 25000)
-  });
-  const text = await res.text();
-  let json = null;
-  try { json = JSON.parse(text); } catch (_) {}
-  if (!res.ok) {
-    const msg = (json && json.error && json.error.message) || ('HTTP ' + res.status);
-    throw Object.assign(new Error(msg.slice(0, 180)), { status: res.status });
-  }
-  const parts = json && json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts;
-  const raw = Array.isArray(parts) ? parts.map((p) => p.text || '').join('') : '';
-  const out = cleanAiText(raw);
-  if (!out) throw Object.assign(new Error('AI returned an empty reply'), { status: 0 });
-  return out;
+  return aiLib.generate(prompt, settings, opts);
+}
+
+function aiModelLabel(settings) {
+  const p = aiLib.providerOf(settings);
+  const model = String((settings && settings.model) || '').trim() || p.defaultModel;
+  return p.label + (model ? ' (' + model + ')' : '');
 }
 
 function aiErrorLabel(err) {
@@ -100,36 +79,84 @@ const OPENERS = {
   }
 };
 
-const BODIES = {
-  5: ["We're thrilled you had such a great experience at {b}.", "It's wonderful to know you felt so well looked after at {b}."],
-  4: ["We're really glad you enjoyed your visit to {b}, and we'd love to earn that fifth star next time.", "It's great to hear you had a good visit to {b} - we'll keep working to make the next one a five-star one."],
-  3: ["We're glad parts of your visit went well, but we're sorry we didn't get everything right at {b}. If you'd like to tell us more, please call us{p}.", "We're sorry not every part of your visit to {b} met expectations. If you'd like to tell us more, please call us{p}."],
-  2: ["We're sorry your experience at {b} fell short of what you expected. We'd like to put this right - please call us{p} so we can talk it through.", "We're sorry we didn't get things right at {b}. We'd appreciate the chance to put it right - please call us{p}."],
-  1: ["That isn't the standard we want at {b}. Please call us{p} so we can put things right.", "This falls short of the standard we expect at {b}. We'd really appreciate the chance to make it right - please call us{p}."]
-};
-
-const CLOSERS = {
-  5: ['Hope to see you again soon!', 'We look forward to welcoming you back!', 'Thanks again for choosing us!'],
-  4: ['Hope to see you again soon!', 'We look forward to seeing you again!', 'Thanks again for the kind words!'],
-  3: ['Thank you for helping us improve.', 'We hope to do better for you next time.', 'We hope to see you again soon.'],
-  2: ['Thank you for letting us know.', 'We appreciate you giving us the chance to fix this.', 'We hope to hear from you soon.'],
-  1: ['Thank you for letting us know.', 'We appreciate you taking the time to tell us.', 'We hope to have the chance to make things right.']
+/* 10 distinct full reply bodies per rating (selected by variant % 10), combined with a tone-specific opener. */
+const REVIEW_BODIES = {
+  5: [
+    "We're thrilled you had such a great experience at {b}. Thank you for choosing us - we hope to see you again soon!",
+    "It's wonderful to know you felt so well looked after at {b}. Your kind words mean a lot to the whole team - see you next time!",
+    "Reviews like yours make our day at {b}. We'll pass your kind words on to everyone - thanks again!",
+    "We're so glad everything went smoothly at {b}. Thank you for taking the time to share this - we look forward to welcoming you back!",
+    "Hearing that you had such a great visit to {b} really made us smile. Thanks for the lovely feedback - see you soon!",
+    "We're delighted you were happy with the service at {b}. Thank you for recommending us - we really appreciate it!",
+    "Thanks a million for the wonderful review of {b}. It's a pleasure looking after you - hope to see you again soon!",
+    "We're really grateful for your kind words about {b}. The team loved reading this - thanks again for choosing us!",
+    "It's great to hear you enjoyed your visit to {b}. Thank you for the five stars - we hope to welcome you back soon!",
+    "We're over the moon that you had such a positive experience at {b}. Thanks for sharing it - we look forward to seeing you again!"
+  ],
+  4: [
+    "We're really glad you enjoyed your visit to {b}, and we'd love to earn that fifth star next time. Hope to see you again soon!",
+    "It's great to hear you had a good experience at {b} - thank you for the feedback. We'll keep working to make the next visit a five-star one!",
+    "Thanks for the lovely review of {b}. We're pleased you were happy with the service and hope to see you again soon!",
+    "We appreciate you taking the time to review {b}. It's great to know you had a good visit - we look forward to making the next one even better!",
+    "Thank you for the four stars and the kind words about {b}. If there's anything we could have done to make it five, just let us know - we'd love to hear.",
+    "We're happy you had a good visit to {b}. Thanks for the review - we hope to welcome you back soon and earn that extra star!",
+    "Thanks for reviewing {b}! We're glad you were pleased with the service and we'll keep improving so the next visit is even better.",
+    "We really appreciate your feedback about {b}. Glad to hear it went well - see you next time!",
+    "Thank you for sharing your experience at {b}. We're pleased you had a good visit and hope to see you again soon!",
+    "It was great to look after you at {b}. Thanks for the review - we'll do our best to make your next visit a five-star one!"
+  ],
+  3: [
+    "We're glad parts of your visit went well, but we're sorry we didn't get everything right at {b}. If you'd like to tell us more, please call us{p}.",
+    "We're sorry not every part of your visit to {b} met expectations. We'd appreciate hearing more - please call us{p}.",
+    "Thank you for the honest feedback about {b}. We're always working to improve, and we'd welcome the chance to hear more - call us{p}.",
+    "We appreciate you taking the time to review {b}. We're sorry it wasn't a five-star visit - if you'd like to tell us what could be better, please call us{p}.",
+    "Thanks for the feedback. We're sorry your visit to {b} was only okay - we'd like to do better next time. Feel free to call us{p} to tell us more.",
+    "We're sorry your experience at {b} didn't fully hit the mark. We take feedback like this seriously - please call us{p} so we can learn from it.",
+    "Thank you for letting us know how your visit to {b} went. We're sorry it wasn't perfect, and we'd be grateful for the chance to hear more - call us{p}.",
+    "We're glad you came to {b}, but sorry we didn't get everything right. If you have a moment, please call us{p} and tell us what we could improve.",
+    "Thanks for your honest review of {b}. We're sorry it was an average visit - we'd love to hear how we could make it better, so please call us{p}.",
+    "We appreciate your feedback about {b}. We're sorry it wasn't the experience you hoped for - please call us{p} and we'll listen carefully."
+  ],
+  2: [
+    "We're sorry your experience at {b} fell short of what you expected. We'd like to put this right - please call us{p} so we can talk it through.",
+    "We're sorry we didn't get things right at {b}. We'd appreciate the chance to put it right - please call us{p}.",
+    "Thank you for telling us about your visit to {b} - we're sorry it wasn't up to standard. Please call us{p} so we can sort this out for you.",
+    "We're disappointed to hear your visit to {b} didn't go well. We take this seriously and would like to fix it - please call us{p}.",
+    "We're sorry to read that you weren't happy with your experience at {b}. We'd really like the chance to make it right - please call us{p}.",
+    "Thank you for the feedback - we're sorry we let you down at {b}. If you can spare a minute, please call us{p} so we can put things right.",
+    "We're sorry your visit to {b} wasn't what you hoped for. We'd like to learn from this and make it right - please call us{p}.",
+    "We apologise that your experience at {b} fell short. Please call us{p} so we can hear what happened and put it right.",
+    "We're sorry to hear this - it's not the experience we want anyone to have at {b}. Please call us{p} so we can make it right.",
+    "Thank you for letting us know. We're sorry we disappointed you at {b} - please call us{p} and we'll do our best to fix it."
+  ],
+  1: [
+    "That isn't the standard we want at {b}. Please call us{p} so we can put things right.",
+    "This falls short of the standard we expect at {b}. We'd really appreciate the chance to make it right - please call us{p}.",
+    "We're very sorry about your experience at {b}. We take this seriously - please call us{p} so we can listen and put things right.",
+    "We sincerely apologise for what happened at {b}. We'd like to make it right - please call us{p} to talk it through.",
+    "We're truly sorry to read this. It's not how we want anyone to leave {b} - please call us{p} so we can put things right.",
+    "We're so sorry your visit to {b} went this way. We'd like to make amends - please call us{p} and ask for the manager.",
+    "Please accept our sincere apologies for your experience at {b}. We'd welcome the chance to put things right - call us{p}.",
+    "We're very sorry we let you down at {b}. This isn't the service we aim for - please call us{p} so we can sort it out.",
+    "We're really sorry about your visit to {b}. We'd like to hear what happened and make it right - please call us{p}.",
+    "We apologise unreservedly for your experience at {b}. Please call us{p} so we can put things right personally."
+  ]
 };
 
 function templateReply(review, settings, variant) {
   const rating = Math.max(1, Math.min(5, Math.round(Number(review.rating) || 5)));
   const tone = TONES.has(settings.tone) ? settings.tone : 'friendly';
   const v = Math.abs(Math.floor(Number(variant) || 0));
-  const o = v % 2;
-  const b = Math.floor(v / 2) % 2;
-  const c = Math.floor(v / 4) % 3;
+  const openers = OPENERS[rating][tone];
+  const o = Math.floor(v / 10) % openers.length;
+  const b = v % 10;
   const first = firstNameOf(review.author);
   const biz = String(settings.businessName || 'our business').trim() || 'our business';
   const phone = String(settings.phone || '').trim();
   const phonePart = phone ? ' on ' + phone : '';
   const n = first || 'there';
   const fill = (s) => s.replace(/\{n\}/g, n).replace(/\{b\}/g, biz).replace(/\{p\}/g, phonePart);
-  const body = fill(OPENERS[rating][tone][o]) + ' ' + fill(BODIES[rating][b]) + ' ' + CLOSERS[rating][c];
+  const body = fill(openers[o]) + ' ' + fill(REVIEW_BODIES[rating][b]);
   return joinSignature(body, settings);
 }
 
@@ -168,7 +195,7 @@ async function draftReply(review, settings, opts) {
   if (String(settings.aiKey || '').trim()) {
     try {
       const draft = await aiReply(review, settings, opts);
-      return { draft, source: 'ai', note: 'Drafted with ' + (settings.model || 'Gemini') };
+      return { draft, source: 'ai', note: 'Drafted with ' + aiModelLabel(settings) };
     } catch (err) {
       return {
         draft: templateReply(review, settings, variant),
@@ -186,6 +213,7 @@ module.exports = {
   joinSignature,
   cleanAiText,
   geminiGenerate,
+  aiModelLabel,
   aiErrorLabel,
   templateReply,
   buildPrompt,

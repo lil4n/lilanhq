@@ -2,7 +2,7 @@
 /* Data Extractor: pull structured fields out of invoice / receipt / enquiry text.
  * Template extraction works with zero AI usage; optional Gemini extraction returns strict JSON.
  */
-const { geminiGenerate, aiErrorLabel } = require('./reply');
+const { geminiGenerate, aiErrorLabel, aiModelLabel } = require('./reply');
 
 const DOC_TYPES = ['Invoice', 'Receipt', 'Enquiry', 'Other'];
 const CURRENCIES = ['EUR', 'USD', 'GBP'];
@@ -206,7 +206,7 @@ async function extractDocument(text, settings, opts) {
   if (String(settings.aiKey || '').trim()) {
     try {
       const extracted = await aiExtract(text, settings, opts);
-      return { extracted, source: 'ai', note: 'Extracted with ' + (settings.model || 'Gemini') };
+      return { extracted, source: 'ai', note: 'Extracted with ' + aiModelLabel(settings) };
     } catch (err) {
       return { extracted: extractTemplate(text), source: 'template', note: 'AI failed (' + aiErrorLabel(err) + ') - used smart template' };
     }

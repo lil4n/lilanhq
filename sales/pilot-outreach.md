@@ -14,7 +14,7 @@ It's one dashboard for the boring front-desk jobs: drafting replies to your Goog
 
 I'm offering the first 2–3 local businesses a **free 14-day pilot**: I set everything up for you (price list, forms, booking page, review link, Gmail) and you only keep going if it actually saves you time. After that it's €99 setup + €49/month, but nothing is charged during the pilot.
 
-There's a 45-second video and a live plumber demo here: https://lilanhq.onrender.com
+There's a 50-second video and a live plumber demo here: https://lilanhq.onrender.com
 
 Worth a 15-minute call this week?
 
@@ -26,19 +26,19 @@ lilanlibert2012@gmail.com
 
 ## 2. WhatsApp / SMS (first message)
 
-Hi [First name], it's [Your name] from [area]. I built a small tool for local plumbers/electricians called LilanHQ — it drafts your review replies, catches website enquiries and missed calls, and builds quotes. I'm giving 2–3 local businesses a free 14-day pilot and setting it up for them. Can I send you a 45-second demo? https://lilanhq.onrender.com
+Hi [First name], it's [Your name] from [area]. I built a small tool for local plumbers/electricians called LilanHQ — it drafts your review replies, catches website enquiries and missed calls, and builds quotes. I'm giving 2–3 local businesses a free 14-day pilot and setting it up for them. Can I send you a 50-second demo? https://lilanhq.onrender.com
 
 ---
 
 ## 3. Instagram / Facebook DM
 
-Hey! Love what you're doing at [Business Name]. I'm building LilanHQ — a simple dashboard for trades that writes your review replies, turns missed calls into text-backs and builds quotes. I'm looking for 2–3 local businesses to try it free for 14 days (I set it all up). 45s video + demo: https://lilanhq.onrender.com — interested?
+Hey! Love what you're doing at [Business Name]. I'm building LilanHQ — a simple dashboard for trades that writes your review replies, turns missed calls into text-backs and builds quotes. I'm looking for 2–3 local businesses to try it free for 14 days (I set it all up). 50s video + demo: https://lilanhq.onrender.com — interested?
 
 ---
 
 ## 4. Phone / in-person script (60 seconds)
 
-"Hi, is that [Name]? I'm [Your name], I'm local in [area] — I'm not selling anything today. I've built a small web tool for trades that does the front-desk bits: when you miss a call it drafts a text back, it drafts replies to your Google reviews and emails, and it builds quotes with a follow-up reminder. I'm giving a few local businesses a free two-week trial and I set it up for them. Would you be open to me showing you a 45-second video and you tell me if it's useful?"
+"Hi, is that [Name]? I'm [Your name], I'm local in [area] — I'm not selling anything today. I've built a small web tool for trades that does the front-desk bits: when you miss a call it drafts a text back, it drafts replies to your Google reviews and emails, and it builds quotes with a follow-up reminder. I'm giving a few local businesses a free two-week trial and I set it up for them. Would you be open to me showing you a 50-second video and you tell me if it's useful?"
 
 If they say yes → send https://lilanhq.onrender.com and book the 30–45 min setup call.
 If they say "send me info" → send the cold email above + demo link.

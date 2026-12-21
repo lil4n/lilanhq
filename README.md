@@ -6,7 +6,7 @@ LilanHQ is an all-in-one AI front desk for local trades and service businesses: 
 
 ## Live instances
 
-- **Hosted landing + demo (Render, free instance):** https://lilanhq.onrender.com — the public landing, 45-second demo video and `/demo` work without login; `/app` is protected by the owner login (`lilanlibert2012@gmail.com`). Free Render instances sleep when idle (first request can take ~50 s) and have an ephemeral filesystem, so the workspace resets on restart/redeploy — the hosted first-run guard keeps `/app` and the API closed behind `SETUP_TOKEN` until the owner signs in or sets up again.
+- **Hosted landing + demo (Render, free instance):** https://lilanhq.onrender.com — the public landing, 50-second demo video and `/demo` work without login; `/app` is protected by the owner login (`lilanlibert2012@gmail.com`). Free Render instances sleep when idle (first request can take ~50 s) and have an ephemeral filesystem, so the workspace resets on restart/redeploy — the hosted first-run guard keeps `/app` and the API closed behind `SETUP_TOKEN` until the owner signs in or sets up again.
 - **Public HTTPS link from this PC (Cloudflare quick tunnel):** `cloudflared tunnel --url http://127.0.0.1:8899` — `C:\Users\lilan\.t3\tools\lhq\ensure.ps1` keeps the server and tunnel alive (logon shortcut + 10-minute scheduled task) and writes the current URL to `C:\Users\lilan\.t3\tools\lhq\url.txt`.
 
 ## Run

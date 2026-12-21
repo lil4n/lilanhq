@@ -1308,20 +1308,37 @@
           <div class="form-card admin-only">
             <details class="adv" id="aiAdvanced">
               <summary>Advanced &mdash; AI-written replies (optional)</summary>
-              <p class="hint" style="margin-top:14px">Paste your own Gemini API key to have drafts written by AI instead of the included smart replies. If the AI is busy or fails, smart replies step in automatically.</p>
+              <p class="hint" style="margin-top:14px">Use your own AI key from Gemini, OpenAI, Anthropic Claude, Groq, OpenRouter, DeepSeek, Mistral or any OpenAI-compatible provider. If the AI is busy or fails, the included smart replies step in automatically.</p>
               <div class="field">
-                <label class="lbl" for="aiKeyInput">Gemini API key</label>
-                <input class="input" id="aiKeyInput" type="password" placeholder="Paste a Gemini key (AIza...)" autocomplete="off" spellcheck="false">
+                <label class="lbl" for="aiProvider">AI provider</label>
+                <select class="input" id="aiProvider">
+                  <option value="gemini">Google Gemini</option>
+                  <option value="openai">OpenAI (ChatGPT)</option>
+                  <option value="anthropic">Anthropic (Claude)</option>
+                  <option value="groq">Groq</option>
+                  <option value="openrouter">OpenRouter</option>
+                  <option value="deepseek">DeepSeek</option>
+                  <option value="mistral">Mistral</option>
+                  <option value="custom">Custom (OpenAI-compatible)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="lbl" for="aiKeyInput" id="aiKeyLabel">API key</label>
+                <input class="input" id="aiKeyInput" type="password" placeholder="Paste your API key" autocomplete="off" spellcheck="false">
               </div>
               <div class="field">
                 <label class="lbl" for="set-model">Model</label>
                 <input class="input" id="set-model" type="text" maxlength="60" placeholder="gemini-3.1-flash-lite" spellcheck="false">
               </div>
+              <div class="field" id="aiBaseUrlField" hidden>
+                <label class="lbl" for="aiBaseUrl">Base URL (OpenAI-compatible endpoint)</label>
+                <input class="input" id="aiBaseUrl" type="url" maxlength="300" placeholder="https://api.example.com/v1" spellcheck="false">
+              </div>
               <div class="key-row">
                 <button class="btn btn-solid btn-sm" type="button" id="saveAiBtn">Save AI settings</button>
                 <button class="btn btn-ghost btn-sm" type="button" id="removeKeyBtn">Remove key</button>
               </div>
-              <p class="fine"><b>Privacy:</b> when AI is on, only the item being answered (review, email, lead message or document text) plus your business name, tone, sign-off and house rules are sent to Google's Gemini API. Your key is stored only on this server and never shown again. With AI off, everything stays on this server.</p>
+              <p class="fine"><b>Privacy:</b> when AI is on, only the item being answered (review, email, lead message or document text) plus your business name, tone, sign-off and house rules are sent to the provider you chose. Your key is stored only on this server and never shown again. With AI off, everything stays on this server.</p>
             </details>
           </div>
 
@@ -1834,6 +1851,15 @@
 
   function mailtoUrl(to, subject, body) {
     return 'mailto:' + encodeURIComponent(to || '') + '?subject=' + encodeURIComponent(subject || '') + '&body=' + encodeURIComponent(body || '');
+  }
+
+  function gmailComposeUrl(to, subject, body) {
+    return 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(to || '') + '&su=' + encodeURIComponent(subject || '') + '&body=' + encodeURIComponent(body || '');
+  }
+
+  function openGmailCompose(to, subject, body) {
+    try { window.open(gmailComposeUrl(to, subject, body), '_blank', 'noopener'); toast('Opened Gmail compose in a new tab - check the tab, or copy the text if nothing opened'); }
+    catch (e) { window.location.href = mailtoUrl(to, subject, body); }
   }
 
   function timeAgo(ts) {
@@ -2563,7 +2589,8 @@
       '<span><span id="emailWords">' + wordCount(e.draft) + '</span> words &middot; <span id="saveState-email">All changes saved</span></span></div>' +
       '<div class="actions">' +
         '<button class="btn btn-solid" id="emailApproveBtn" type="button">' + (e.gmailMessageId ? ((state.gmail && state.gmail.connected) ? 'Approve &amp; send via Gmail' : 'Reconnect Gmail to send') : 'Approve reply') + '</button>' +
-        '<button class="btn btn-ghost" id="emailMailBtn" type="button">Open in mail app</button>' +
+        '<button class="btn btn-ghost" id="emailMailBtn" type="button">Open in Gmail</button>' +
+        '<button class="btn btn-ghost" id="emailCopyDraftBtn" type="button">Copy draft</button>' +
         '<button class="btn btn-ghost" id="emailRegenBtn" type="button">Regenerate draft</button>' +
         '<button class="btn btn-ghost" id="emailSkipBtn" type="button">Skip</button>' +
         '<span class="spacer"></span>' +
@@ -2629,10 +2656,10 @@
     var ap = $('#emailApproveBtn'); if (ap) ap.addEventListener('click', onEmailApprove);
     var ml = $('#emailMailBtn'); if (ml) ml.addEventListener('click', function () {
       var b = $('#emailDraft');
-      var body = b ? b.value : cur.draft;
-      window.location.href = mailtoUrl(cur.fromEmail, 'Re: ' + cur.subject, body);
-      toast('Opening your mail app with the draft...');
+      var text = b ? b.value : cur.draft;
+      openGmailCompose(cur.fromEmail, 'Re: ' + cur.subject, text);
     });
+    var ecd = $('#emailCopyDraftBtn'); if (ecd) ecd.addEventListener('click', function () { var b = $('#emailDraft'); copyText(b ? b.value : cur.draft, 'Reply copied'); });
     var rg = $('#emailRegenBtn'); if (rg) rg.addEventListener('click', onEmailRegenerate);
     var sk = $('#emailSkipBtn'); if (sk) sk.addEventListener('click', onEmailSkip);
     var dl = $('#emailDeleteBtn'); if (dl) dl.addEventListener('click', onEmailDelete);
@@ -2910,7 +2937,7 @@
     var rvWa = $('#leadReviewWaBtn');
     if (rvWa) { var digits = String(cur.contact || '').replace(/[^\d]/g, ''); if (digits.length >= 7 && digits.length <= 15) { rvWa.href = 'https://wa.me/' + digits + '?text=' + encodeURIComponent(rvText); rvWa.hidden = false; } else rvWa.hidden = true; }
     var rvMail = $('#leadReviewMailBtn');
-    if (rvMail) { var em = /@/.test(cur.contact || '') ? cur.contact : ''; if (em) { rvMail.href = 'mailto:' + em + '?subject=' + encodeURIComponent('A quick favour') + '&body=' + encodeURIComponent(rvText); rvMail.hidden = false; } else rvMail.hidden = true; }
+    if (rvMail) { var em = /@/.test(cur.contact || '') ? cur.contact : ''; if (em) { rvMail.href = gmailComposeUrl(em, 'A quick favour', rvText); rvMail.target = '_blank'; rvMail.rel = 'noopener'; rvMail.hidden = false; } else rvMail.hidden = true; }
   }
 
   async function onLeadReviewDraft() {
@@ -3085,17 +3112,33 @@
     return lines.join('\n');
   }
 
-  function quoteFollowUpText(q) {
+  var quoteFollowVariant = 0;
+  var quoteFollowFor = '';
+
+  /* 10 distinct follow-up templates; variant cycles through them. */
+  function quoteFollowUpText(q, variant) {
     var s = state.settings || {};
     var first = String(q.customerName || '').trim().split(/\s+/)[0] || 'there';
-    var lines = [];
-    lines.push('Hi ' + first + ',');
-    lines.push('');
-    lines.push('Just checking in on quote ' + q.ref + ' for ' + money(q.total, q.currency) + ' from ' + (s.businessName || 'us') + '. It is valid until ' + fmtDate(q.validUntil) + '.');
-    lines.push('Happy to answer any questions or get you booked in - just reply to this email.');
-    lines.push('');
-    if (s.signature) lines.push(s.signature);
-    return lines.join('\n');
+    var biz = s.businessName || 'us';
+    var total = money(q.total, q.currency);
+    var until = fmtDate(q.validUntil);
+    var ref = q.ref;
+    var v = Math.abs(Math.floor(Number(variant) || 0)) % 10;
+    var lines = [
+      ['Just checking in on quote ' + ref + ' for ' + total + ' from ' + biz + '. It is valid until ' + until + '.', 'Happy to answer any questions or get you booked in - just reply to this email.'],
+      ['I wanted to follow up on quote ' + ref + ' (' + total + ') from ' + biz + '. It is valid until ' + until + ', so there is still time if you would like to go ahead.', 'Just reply with any questions - we are happy to help.'],
+      ['Hope you had a chance to look over quote ' + ref + ' for ' + total + '. It is valid until ' + until + '.', 'If you would like to book it in or have any questions, just reply here.'],
+      ['Quick nudge on quote ' + ref + ' from ' + biz + ' - ' + total + ', valid until ' + until + '.', 'Would you like to go ahead, or is there anything you would like changed? Just reply and let us know.'],
+      ['Just checking you received quote ' + ref + ' for ' + total + ' from ' + biz + ' (valid until ' + until + ').', 'Whenever you are ready, reply here and we will get you booked in.'],
+      ['A quick follow-up on your quote ' + ref + ' - ' + total + ' from ' + biz + ', valid until ' + until + '.', 'If you have any questions or would like to go ahead, just reply to this email.'],
+      ['I hope you do not mind me checking in about quote ' + ref + ' for ' + total + '. It is valid until ' + until + '.', 'If you would like to take it further, just reply here - we would be glad to help.'],
+      ['Just a reminder that quote ' + ref + ' from ' + biz + ' (' + total + ') is valid until ' + until + '.', 'Would you like to go ahead, or have a chat about it first? Just reply and let us know.'],
+      ['Following up on quote ' + ref + ' for ' + total + ' - it is valid until ' + until + '.', 'If you are ready to book or have any questions, simply reply to this email.'],
+      ['Checking in on your quote ' + ref + ' from ' + biz + ' (' + total + ', valid until ' + until + ').', 'Happy to answer any questions or get you booked in - just reply when you are ready.']
+    ][v];
+    var out = ['Hi ' + first + ',', '', lines[0], lines[1], ''];
+    if (s.signature) out.push(s.signature);
+    return out.join('\n');
   }
 
   function quoteDetailHtml(q) {
@@ -3104,35 +3147,35 @@
       return '<tr><td>' + esc(it.name) + '</td><td class="num">' + esc(it.qty) + '</td><td class="num">' + money(it.price, q.currency) + '</td><td class="num">' + money(it.lineTotal, q.currency) + '</td></tr>';
     }).join('');
     var actions = '';
+    var gmailOn = !!(state.gmail && state.gmail.connected);
+    var gmailSend = gmailOn ? '<button class="btn btn-solid" id="quoteGmailSendBtn" type="button">' + (q.status === 'draft' ? 'Send quote via Gmail' : 'Send again via Gmail') + '</button>' : '';
+    var openGmailBtn = '<button class="btn btn-ghost" id="quoteEmailBtn" type="button">Open in Gmail</button>';
+    var copyEmailBtn = '<button class="btn btn-ghost" id="quoteCopyEmailBtn" type="button">Copy email</button>';
+    var printBtn = '<button class="btn btn-ghost" id="quotePrintBtn" type="button">Print / Save PDF</button>';
+    var delBtn = '<span class="spacer"></span><button class="btn btn-quiet" id="quoteDeleteBtn" type="button">Delete</button>';
     if (q.status === 'draft') {
-      actions = '<button class="btn btn-solid" id="quoteSendBtn" type="button">Mark as sent</button>' +
-        '<button class="btn btn-ghost" id="quoteEmailBtn" type="button">Email quote</button>' +
-        '<button class="btn btn-ghost" id="quotePrintBtn" type="button">Print / Save PDF</button>' +
-        '<span class="spacer"></span><button class="btn btn-quiet" id="quoteDeleteBtn" type="button">Delete</button>';
+      actions = gmailSend + '<button class="btn ' + (gmailOn ? 'btn-ghost' : 'btn-solid') + '" id="quoteSendBtn" type="button">Mark as sent</button>' +
+        openGmailBtn + copyEmailBtn + printBtn + delBtn;
     } else if (q.status === 'sent') {
       actions = '<button class="btn btn-solid" id="quoteAcceptBtn" type="button">Mark accepted</button>' +
         '<button class="btn btn-ghost" id="quoteDeclineBtn" type="button">Mark declined</button>' +
-        '<button class="btn btn-ghost" id="quoteEmailBtn" type="button">Email quote</button>' +
-        '<button class="btn btn-ghost" id="quotePrintBtn" type="button">Print / Save PDF</button>' +
-        '<span class="spacer"></span><button class="btn btn-quiet" id="quoteDeleteBtn" type="button">Delete</button>';
+        gmailSend + openGmailBtn + copyEmailBtn + printBtn + delBtn;
     } else {
-      actions = '<button class="btn btn-ghost" id="quoteEmailBtn" type="button">Email quote</button>' +
-        '<button class="btn btn-ghost" id="quotePrintBtn" type="button">Print / Save PDF</button>' +
-        '<span class="spacer"></span><button class="btn btn-quiet" id="quoteDeleteBtn" type="button">Delete</button>';
+      actions = openGmailBtn + copyEmailBtn + printBtn + delBtn;
     }
     var followBox = '';
     if (q.status === 'sent') {
       var fuDue = q.followUpAt && Date.now() >= q.followUpAt && !q.followUpSentAt;
       var fuHead = q.followUpSentAt ? 'Quote follow-up &middot; sent ' + timeAgo(q.followUpSentAt) + (q.followUpVia === 'gmail' ? ' via Gmail' : '') : (fuDue ? 'Quote follow-up &middot; <span style="color:var(--red)">due now</span>' : (q.followUpAt ? 'Quote follow-up &middot; due ' + fmtDate(q.followUpAt) : 'Quote follow-up'));
-      var gmailOn = !!(state.gmail && state.gmail.connected);
       followBox = '<div class="followup-box"><h4>' + fuHead + '</h4>' +
         '<p class="sub">Quotes that get a friendly nudge get accepted more often. Send this if they have not replied yet.</p>' +
-        '<textarea class="draft" id="quoteFollowBox" style="min-height:104px" maxlength="1200">' + esc(quoteFollowUpText(q)) + '</textarea>' +
+        '<textarea class="draft" id="quoteFollowBox" style="min-height:104px" maxlength="1200">' + esc(quoteFollowUpText(q, quoteFollowVariant)) + '</textarea>' +
         '<div class="actions" style="margin-top:12px">' +
           (gmailOn ? '<button class="btn btn-solid" id="quoteFollowGmailBtn" type="button">Approve &amp; send via Gmail</button>' : '') +
           '<button class="btn ' + (gmailOn ? 'btn-ghost' : 'btn-solid') + '" id="quoteFollowBtn" type="button">' + (q.followUpSentAt ? 'Mark follow-up sent again' : 'Mark follow-up sent') + '</button>' +
+          '<button class="btn btn-ghost" id="quoteFollowRegenBtn" type="button">Another wording</button>' +
           '<button class="btn btn-ghost" id="quoteFollowCopyBtn" type="button">Copy</button>' +
-          '<button class="btn btn-ghost" id="quoteFollowEmailBtn" type="button">Email follow-up</button>' +
+          '<button class="btn btn-ghost" id="quoteFollowEmailBtn" type="button">Open in Gmail</button>' +
         '</div></div>';
     }
     return '<article class="detail-card">' +
@@ -3164,6 +3207,7 @@
       return;
     }
     if (!selected.quotes || !quotes.some(function (q) { return q.id === selected.quotes; })) selected.quotes = quotes[0].id;
+    if (quoteFollowFor !== selected.quotes) { quoteFollowFor = selected.quotes; quoteFollowVariant = 0; }
     var cur = findIn(state.quotes, selected.quotes) || quotes[0];
     var listHtml = quotes.map(function (q) {
       return '<button class="review-item' + (q.id === selected.quotes ? ' active' : '') + '" type="button" data-id="' + esc(q.id) + '">' +
@@ -3185,21 +3229,45 @@
       var q = findIn(state.quotes, selected.quotes);
       if (!q) return;
       var s = state.settings || {};
-      window.location.href = mailtoUrl(q.customerEmail, 'Quote ' + q.ref + ' from ' + (s.businessName || 'us'), quoteSummary(q));
-      toast('Opening your mail app with the quote...');
+      openGmailCompose(q.customerEmail, 'Quote ' + q.ref + ' from ' + (s.businessName || 'us'), quoteSummary(q));
     });
+    var qce = $('#quoteCopyEmailBtn'); if (qce) qce.addEventListener('click', function () {
+      var q = findIn(state.quotes, selected.quotes);
+      if (!q) return;
+      copyText(quoteSummary(q), 'Quote email copied');
+    });
+    var qgs = $('#quoteGmailSendBtn'); if (qgs) qgs.addEventListener('click', onQuoteGmailSend);
     var print = $('#quotePrintBtn'); if (print) print.addEventListener('click', function () { window.open('/quote/' + encodeURIComponent(selected.quotes), '_blank', 'noopener'); });
     var del = $('#quoteDeleteBtn'); if (del) del.addEventListener('click', onQuoteDelete);
     var qf = $('#quoteFollowBtn'); if (qf) qf.addEventListener('click', onQuoteFollowUp);
     var qfg = $('#quoteFollowGmailBtn'); if (qfg) qfg.addEventListener('click', onQuoteFollowGmail);
+    var qfr = $('#quoteFollowRegenBtn'); if (qfr) qfr.addEventListener('click', function () {
+      var q = findIn(state.quotes, selected.quotes);
+      if (!q) return;
+      quoteFollowVariant = (quoteFollowVariant + 1) % 10;
+      var b = $('#quoteFollowBox'); if (b) b.value = quoteFollowUpText(q, quoteFollowVariant);
+      toast('Another wording (' + (quoteFollowVariant + 1) + ' of 10)');
+    });
     var qfc = $('#quoteFollowCopyBtn'); if (qfc) qfc.addEventListener('click', function () { var b = $('#quoteFollowBox'); copyText(b ? b.value : '', 'Follow-up copied'); });
     var qfe = $('#quoteFollowEmailBtn'); if (qfe) qfe.addEventListener('click', function () {
       var q = findIn(state.quotes, selected.quotes);
       if (!q) return;
       var b = $('#quoteFollowBox'); var s = state.settings || {};
-      window.location.href = mailtoUrl(q.customerEmail, 'Following up on quote ' + q.ref + ' from ' + (s.businessName || 'us'), b ? b.value : quoteFollowUpText(q));
-      toast('Opening your mail app with the follow-up...');
+      openGmailCompose(q.customerEmail, 'Following up on quote ' + q.ref + ' from ' + (s.businessName || 'us'), b ? b.value : quoteFollowUpText(q, quoteFollowVariant));
     });
+  }
+
+  async function onQuoteGmailSend() {
+    var cur = findIn(state.quotes, selected.quotes);
+    if (!cur) return;
+    var btn = $('#quoteGmailSendBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Sending via Gmail...'; }
+    try {
+      var res = await api('/api/quotes/' + encodeURIComponent(cur.id) + '/email', { method: 'POST', body: { text: quoteSummary(cur) } });
+      state = res.state;
+      renderAll();
+      toast('Quote ' + cur.ref + ' sent via Gmail to ' + cur.customerEmail);
+    } catch (e) { toast(e.message); if (btn) { btn.disabled = false; btn.textContent = 'Send quote via Gmail'; } }
   }
 
   async function onQuoteFollowGmail() {
@@ -4110,6 +4178,32 @@
   }
 
   /* ---------- SETTINGS ---------- */
+  var AI_PROVIDERS = {
+    gemini: { label: 'Google Gemini', defaultModel: 'gemini-3.1-flash-lite', keyHint: 'Gemini API key (AIza...)' },
+    openai: { label: 'OpenAI', defaultModel: 'gpt-4o-mini', keyHint: 'OpenAI API key (sk-...)' },
+    anthropic: { label: 'Anthropic Claude', defaultModel: 'claude-3-5-haiku-latest', keyHint: 'Anthropic API key (sk-ant-...)' },
+    groq: { label: 'Groq', defaultModel: 'llama-3.3-70b-versatile', keyHint: 'Groq API key (gsk_...)' },
+    openrouter: { label: 'OpenRouter', defaultModel: 'openai/gpt-4o-mini', keyHint: 'OpenRouter API key (sk-or-...)' },
+    deepseek: { label: 'DeepSeek', defaultModel: 'deepseek-chat', keyHint: 'DeepSeek API key (sk-...)' },
+    mistral: { label: 'Mistral', defaultModel: 'mistral-small-latest', keyHint: 'Mistral API key' },
+    custom: { label: 'Custom (OpenAI-compatible)', defaultModel: '', keyHint: 'API key for your endpoint' }
+  };
+
+  function updateAiProviderUi(applyDefaultModel) {
+    var sel = $('#aiProvider');
+    if (!sel) return;
+    var p = AI_PROVIDERS[sel.value] || AI_PROVIDERS.gemini;
+    var lbl = $('#aiKeyLabel'); if (lbl) lbl.textContent = p.keyHint;
+    var keyInp = $('#aiKeyInput'); if (keyInp) keyInp.placeholder = p.keyHint;
+    var modelInp = $('#set-model'); if (modelInp) modelInp.placeholder = p.defaultModel || 'model-name';
+    var baseField = $('#aiBaseUrlField'); if (baseField) baseField.hidden = sel.value !== 'custom';
+    if (applyDefaultModel && modelInp) {
+      var cur = modelInp.value.trim();
+      var isOtherDefault = Object.keys(AI_PROVIDERS).some(function (k) { return AI_PROVIDERS[k].defaultModel === cur; });
+      if (!cur || isOtherDefault) modelInp.value = p.defaultModel;
+    }
+  }
+
   function fillSettings() {
     var s = state.settings;
     if (!s) return;
@@ -4124,13 +4218,17 @@
       if (el && el.value !== val) el.value = val;
     });
     var keyInput = $('#aiKeyInput'); if (keyInput) keyInput.value = '';
+    var provSel = $('#aiProvider'); if (provSel) provSel.value = s.aiProvider || 'gemini';
+    var baseInp = $('#aiBaseUrl'); if (baseInp) baseInp.value = s.aiBaseUrl || '';
+    updateAiProviderUi(false);
     var pill = $('#aiStatusPill'); var txt = $('#aiStatusTxt'); var sub = $('#aiStatusSub');
     if (pill && txt && sub) {
       pill.classList.add('on');
       pill.classList.remove('off');
       if (s.hasKey) {
+        var provLabel = (AI_PROVIDERS[s.aiProvider || 'gemini'] || AI_PROVIDERS.gemini).label;
         txt.textContent = 'AI-written drafts on';
-        sub.textContent = 'Own Gemini key saved \u00b7 falls back to smart replies on errors.';
+        sub.textContent = 'Own ' + provLabel + ' key saved \u00b7 falls back to smart replies on errors.';
       } else {
         txt.textContent = 'Included smart replies';
         sub.textContent = 'No key needed \u00b7 zero usage';
@@ -4219,16 +4317,21 @@
     var btn = $('#saveAiBtn');
     var keyVal = ($('#aiKeyInput').value || '').trim();
     var modelVal = ($('#set-model').value || '').trim();
-    if (!keyVal && !state.settings.hasKey) { toast('Paste a Gemini API key first, or keep using the included smart replies.'); $('#aiKeyInput').focus(); return; }
+    var provider = ($('#aiProvider') && $('#aiProvider').value) || 'gemini';
+    var pInfo = AI_PROVIDERS[provider] || AI_PROVIDERS.gemini;
+    var baseUrl = ($('#aiBaseUrl') && $('#aiBaseUrl').value || '').trim();
+    if (provider === 'custom' && !baseUrl) { toast('Add the base URL for your custom provider.'); $('#aiBaseUrl').focus(); return; }
+    if (baseUrl && !/^https?:\/\/\S+$/i.test(baseUrl)) { toast('Base URL must start with http:// or https://'); $('#aiBaseUrl').focus(); return; }
+    if (!keyVal && !state.settings.hasKey) { toast('Paste your ' + pInfo.label + ' API key first, or keep using the included smart replies.'); $('#aiKeyInput').focus(); return; }
     if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
     try {
-      var body = { model: modelVal || 'gemini-3.1-flash-lite' };
+      var body = { aiProvider: provider, aiBaseUrl: baseUrl, model: modelVal || pInfo.defaultModel };
       if (keyVal) body.aiKey = keyVal;
       var res = await api('/api/settings', { method: 'PUT', body: body });
       state = res.state;
       renderAll();
       fillSettings();
-      toast(keyVal ? 'AI key saved - new drafts will use Gemini' : 'AI settings saved');
+      toast(keyVal ? 'AI key saved - new drafts will use ' + pInfo.label : 'AI settings saved - drafts will use ' + pInfo.label);
     } catch (e) { toast(e.message); }
     if (btn) { btn.disabled = false; btn.textContent = 'Save AI settings'; }
   }
@@ -4816,6 +4919,7 @@
 
     $('#profileForm').addEventListener('submit', onSaveProfile);
     $('#saveAiBtn').addEventListener('click', onSaveAi);
+    $('#aiProvider').addEventListener('change', function () { updateAiProviderUi(true); });
     $('#removeKeyBtn').addEventListener('click', onRemoveKey);
 
     $('#addForm').addEventListener('submit', onAddSubmit);

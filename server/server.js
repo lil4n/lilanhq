@@ -24,6 +24,7 @@ const bookingLib = require('./lib/booking');
 const gcalLib = require('./lib/gcal');
 const gbpLib = require('./lib/gbp');
 const pdftext = require('./lib/pdftext');
+const aiLib = require('./lib/ai');
 const { PRESETS, PLUMBER } = require('./lib/presets');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -135,7 +136,7 @@ function safeDecode(s) {
 
 function sanitizeSettingsPatch(body) {
   const out = {};
-  const strs = ['businessName', 'phone', 'tone', 'signature', 'rules', 'model', 'businessEmail', 'address', 'currency', 'accent', 'bookingStart', 'bookingEnd', 'bookingDays', 'instagram', 'facebookPage', 'reviewLink'];
+  const strs = ['businessName', 'phone', 'tone', 'signature', 'rules', 'model', 'aiProvider', 'aiBaseUrl', 'businessEmail', 'address', 'currency', 'accent', 'bookingStart', 'bookingEnd', 'bookingDays', 'instagram', 'facebookPage', 'reviewLink'];
   for (const k of strs) if (typeof body[k] === 'string') out[k] = cleanStr(body[k], 2000);
   if (body.clearAiKey === true) out.aiKey = '';
   else if (typeof body.aiKey === 'string' && body.aiKey.trim()) out.aiKey = body.aiKey.trim().slice(0, 200);
@@ -1523,6 +1524,34 @@ function createApp(opts) {
     const quote = store.getItem('quotes', id);
     if (!quote) return json(res, 404, { error: 'Quote not found.' });
 
+    if (method === 'POST' && action === 'email') {
+      if (quote.status === 'declined' || quote.status === 'accepted') return json(res, 409, { error: 'This quote was already ' + quote.status + '.' });
+      const g = store.getGmail();
+      if (!g.tokens || !g.tokens.refreshToken) return json(res, 409, { error: 'Reconnect Gmail in Admin -> Gmail to send quotes by email (or use Open in Gmail).' });
+      if (!EMAIL_RE.test(String(quote.customerEmail || ''))) return json(res, 422, { error: 'This quote has no usable customer email.' });
+      const body = await readBody(req);
+      if (tooLong(body.text, 4000)) return json(res, 400, { error: 'Quote email is too long (max 4000 characters).' });
+      const text = typeof body.text === 'string' ? body.text.replace(/\r\n/g, '\n').trim().slice(0, 4000) : '';
+      if (!text) return json(res, 400, { error: 'Write the quote email first.' });
+      try {
+        const accessToken = await gmailAccessToken();
+        const raw = gmailLib.buildRawReply({ to: quote.customerEmail, subject: 'Quote ' + quote.ref + ' from ' + (store.getSettings().businessName || 'us'), body: text, plain: true });
+        await gmailLib.sendReply(accessToken, raw, '', fetch);
+      } catch (err) {
+        const cur = store.getGmail();
+        if (cur.tokens) store.updateGmail({ lastError: String(err.message || 'Send failed').slice(0, 180) });
+        return json(res, 502, { error: 'Gmail send failed: ' + (err.message || 'unknown error') });
+      }
+      const now = Date.now();
+      const patch = { emailedAt: now, emailVia: 'gmail' };
+      if (quote.status === 'draft') {
+        const fdays = Number(store.getSettings().followUpDays) || 2;
+        patch.status = 'sent'; patch.sentAt = now; patch.followUpAt = now + fdays * 86400000; patch.followUpSentAt = null;
+      }
+      const updated = store.updateItem('quotes', id, patch);
+      store.addActivity({ module: 'quotes', type: 'quote_sent', itemId: id, who: updated.customerName, label: updated.ref, via: 'gmail' });
+      return json(res, 200, { quote: updated, state: statePayload() });
+    }
     if (method === 'POST' && action === 'send') {
       if (quote.status !== 'draft') return json(res, 409, { error: 'Only draft quotes can be sent.' });
       const fdays = Number(store.getSettings().followUpDays) || 2;
@@ -2325,6 +2354,10 @@ function createApp(opts) {
       if (body.gmailAutoSync !== undefined && typeof body.gmailAutoSync !== 'boolean') return json(res, 400, { error: 'Invalid value for gmailAutoSync.' });
       if (body.onboardingDone !== undefined && typeof body.onboardingDone !== 'boolean') return json(res, 400, { error: 'Invalid value for onboardingDone.' });
       if (body.linksShared !== undefined && typeof body.linksShared !== 'boolean') return json(res, 400, { error: 'Invalid value for linksShared.' });
+      if (body.aiProvider !== undefined && (typeof body.aiProvider !== 'string' || aiLib.PROVIDER_IDS.indexOf(body.aiProvider.trim()) === -1)) return json(res, 400, { error: 'Unknown AI provider.' });
+      if (body.aiBaseUrl !== undefined && typeof body.aiBaseUrl !== 'string') return json(res, 400, { error: 'Invalid AI base URL.' });
+      if (typeof body.aiBaseUrl === 'string' && body.aiBaseUrl.trim() && !/^https?:\/\/\S+$/i.test(body.aiBaseUrl.trim())) return json(res, 400, { error: 'AI base URL must start with http:// or https://.' });
+      if (typeof body.aiBaseUrl === 'string' && body.aiBaseUrl.trim().length > 300) return json(res, 400, { error: 'AI base URL is too long (max 300 characters).' });
       if (typeof body.tone === 'string' && !TONE_SET.has(body.tone.trim())) return json(res, 400, { error: 'Unknown tone of voice.' });
       if (typeof body.accent === 'string' && ['blue', 'violet', 'emerald', 'rose', 'amber'].indexOf(body.accent.trim()) === -1) return json(res, 400, { error: 'Unknown accent colour.' });
       if (typeof body.businessName === 'string' && !body.businessName.trim()) return json(res, 400, { error: 'Business name is required.' });

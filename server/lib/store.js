@@ -35,6 +35,8 @@ const DEFAULT_SETTINGS = {
   onboardingDone: true,
   linksShared: false,
   aiKey: '',
+  aiProvider: 'gemini',
+  aiBaseUrl: '',
   model: 'gemini-3.1-flash-lite'
 };
 
@@ -293,6 +295,7 @@ function createStore(dataDir) {
     return {
       businessName: s.businessName, phone: s.phone, tone: s.tone, signature: s.signature,
       rules: s.rules, model: s.model, hasKey: Boolean(s.aiKey),
+      aiProvider: s.aiProvider || 'gemini', aiBaseUrl: s.aiBaseUrl || '',
       businessEmail: s.businessEmail || '', address: s.address || '',
       currency: s.currency || 'EUR', quoteValidDays: Number(s.quoteValidDays) || 14, followUpDays: Number(s.followUpDays) || 2,
       gmailLeads: s.gmailLeads !== false, gmailAutoSync: s.gmailAutoSync !== false,
@@ -351,7 +354,7 @@ function createStore(dataDir) {
 
   function updateSettings(patch) {
     const s = state.settings;
-    const strKeys = ['businessName', 'phone', 'tone', 'signature', 'rules', 'model', 'aiKey', 'businessEmail', 'address', 'currency', 'accent', 'bookingStart', 'bookingEnd', 'bookingDays', 'instagram', 'facebookPage', 'reviewLink'];
+    const strKeys = ['businessName', 'phone', 'tone', 'signature', 'rules', 'model', 'aiKey', 'aiProvider', 'aiBaseUrl', 'businessEmail', 'address', 'currency', 'accent', 'bookingStart', 'bookingEnd', 'bookingDays', 'instagram', 'facebookPage', 'reviewLink'];
     const numKeys = ['quoteValidDays', 'followUpDays', 'bookingSlotMinutes', 'bookingLeadHours'];
     for (const k of strKeys) {
       if (Object.prototype.hasOwnProperty.call(patch, k) && typeof patch[k] === 'string') s[k] = patch[k].trim();

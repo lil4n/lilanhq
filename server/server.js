@@ -2384,11 +2384,16 @@ function createApp(opts) {
       if (typeof body.instagram === 'string' && body.instagram.trim().length > 60) return json(res, 400, { error: 'Instagram handle is too long.' });
       if (typeof body.facebookPage === 'string' && body.facebookPage.trim().length > 80) return json(res, 400, { error: 'Facebook page name is too long.' });
       if (typeof body.reviewLink === 'string' && body.reviewLink.trim() && !/^https?:\/\/\S+$/i.test(body.reviewLink.trim())) return json(res, 400, { error: 'Review link must start with http:// or https://.' });
-      const candidate = Object.assign({}, store.getSettings(), sanitizeSettingsPatch(body));
+      const prevSettings = store.getSettings();
+      const patch = sanitizeSettingsPatch(body);
+      // Switching provider without pasting a new key: the saved key belongs to the old provider, so clear it.
+      if (patch.aiProvider && patch.aiProvider !== (prevSettings.aiProvider || 'gemini') && !patch.aiKey) patch.aiKey = '';
+      const candidate = Object.assign({}, prevSettings, patch);
+      if (candidate.aiProvider === 'custom' && !String(candidate.model || '').trim()) return json(res, 400, { error: 'Enter the model name for your custom AI provider.' });
       const bcfg = bookingLib.settingsOf(candidate);
       if (bcfg.end <= bcfg.start) return json(res, 400, { error: 'Booking close time must be after booking open time.' });
       if (bcfg.end - bcfg.start < bcfg.slotMinutes) return json(res, 400, { error: 'Booking window is shorter than one slot.' });
-      store.updateSettings(sanitizeSettingsPatch(body));
+      store.updateSettings(patch);
       return json(res, 200, { settings: store.publicSettings(), state: statePayload() });
     }
     if (method === 'POST' && route === 'demo/reset') {

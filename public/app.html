@@ -3267,7 +3267,7 @@
       state = res.state;
       renderAll();
       toast('Quote ' + cur.ref + ' sent via Gmail to ' + cur.customerEmail);
-    } catch (e) { toast(e.message); if (btn) { btn.disabled = false; btn.textContent = 'Send quote via Gmail'; } }
+    } catch (e) { toast(e.message); if (btn) { btn.disabled = false; btn.textContent = cur.status === 'draft' ? 'Send quote via Gmail' : 'Send again via Gmail'; } }
   }
 
   async function onQuoteFollowGmail() {
@@ -3296,7 +3296,7 @@
       state = res.state;
       renderAll();
       toast('Follow-up logged for ' + cur.ref);
-    } catch (e) { toast(e.message); if (btn) { btn.disabled = false; btn.textContent = 'Mark follow-up sent'; } }
+    } catch (e) { toast(e.message); if (btn) { btn.disabled = false; btn.textContent = cur.followUpSentAt ? 'Mark follow-up sent again' : 'Mark follow-up sent'; } }
   }
 
   async function onQuoteAction(action) {
@@ -4321,7 +4321,15 @@
     var pInfo = AI_PROVIDERS[provider] || AI_PROVIDERS.gemini;
     var baseUrl = ($('#aiBaseUrl') && $('#aiBaseUrl').value || '').trim();
     if (provider === 'custom' && !baseUrl) { toast('Add the base URL for your custom provider.'); $('#aiBaseUrl').focus(); return; }
+    if (provider === 'custom' && !modelVal) { toast('Enter the model name for your custom provider.'); $('#set-model').focus(); return; }
     if (baseUrl && !/^https?:\/\/\S+$/i.test(baseUrl)) { toast('Base URL must start with http:// or https://'); $('#aiBaseUrl').focus(); return; }
+    var savedProvider = state.settings.aiProvider || 'gemini';
+    if (provider !== savedProvider && state.settings.hasKey && !keyVal) {
+      var oldLabel = (AI_PROVIDERS[savedProvider] || AI_PROVIDERS.gemini).label;
+      toast('Your saved key is for ' + oldLabel + '. Paste your ' + pInfo.label + ' API key to switch provider.');
+      $('#aiKeyInput').focus();
+      return;
+    }
     if (!keyVal && !state.settings.hasKey) { toast('Paste your ' + pInfo.label + ' API key first, or keep using the included smart replies.'); $('#aiKeyInput').focus(); return; }
     if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
     try {

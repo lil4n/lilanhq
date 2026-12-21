@@ -28,7 +28,7 @@ Environment variables (all optional):
 | `HOST` | `127.0.0.1` | Bind address (`0.0.0.0` for LAN/tunnel access) |
 | `DATA_DIR` | `server/data` | Where `store.json` and `backups/` live |
 | `SETUP_TOKEN` | _(auto-generated &amp; printed in the log)_ | Token required to create the first owner account from a hosted or proxied browser (non-loopback or behind `X-Forwarded-*`). Direct local requests on `127.0.0.1` do not need it. The `/login` first-run form asks for the token when required. |
-| `REVIEW_AI_KEY` | _(empty)_ | Explicit Gemini key for optional AI-written drafts. Never falls back to `GOOGLE_API_KEY`. |
+| `REVIEW_AI_KEY` | _(empty)_ | Seed for the optional AI key used for AI-written drafts (works with the provider saved in Settings -> Advanced; default Gemini). Never falls back to `GOOGLE_API_KEY`. |
 | `GMAIL_CLIENT_ID` / `GMAIL_CLIENT_SECRET` / `GMAIL_REDIRECT_URI` | _(empty)_ | Optional seed for the Google OAuth client (same values can be saved in Admin -> Gmail). |
 | `GMAIL_POLL_MINUTES` | `2` | Minutes between automatic Gmail inbox syncs (`0` disables polling; can also be toggled in Admin -> Gmail). |
 | `BACKUP_HOURS` | `6` | Hours between automatic store backups (`0` disables the timer; manual Backup now still works). |
@@ -103,7 +103,8 @@ See `deploy.md` (Render blueprint `render.yaml`, `Dockerfile`, `.env.example`, V
 server/server.js          HTTP server + API for all modules
 server/lib/store.js       JSON file store, seed data, backups, presets hook, catalogue
 server/lib/presets.js     Trade presets (plumber / electrician / handyman) + demo samples
-server/lib/reply.js       Shared Gemini helper + review templates
+server/lib/reply.js       Shared AI helper + review templates (10 per rating)
+server/lib/ai.js          Multi-provider AI client (Gemini, OpenAI, Claude, Groq, OpenRouter, DeepSeek, Mistral, custom)
 server/lib/emails.js      Email classification + reply templates/prompts
 server/lib/leads.js       Temperature scoring + lead reply/follow-up templates/prompts
 server/lib/quotes.js      Quote builder + printable quote document

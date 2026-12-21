@@ -55,7 +55,7 @@
     <h2>Optional connections &mdash; only if you turn them on</h2>
     <ul>
       <li><b>Gmail / Google Calendar / Google Business Profile:</b> if you connect a Google account, the app stores the OAuth tokens and uses Google's API to read the emails, events or reviews you asked it to sync and to send the replies you approve. You can disconnect at any time in Admin, which revokes the token.</li>
-      <li><b>AI-written drafts (optional):</b> if you add your own Gemini API key, only the item being answered (review text, email text, lead message or document text) plus your business name, tone, sign-off and house rules are sent to Google's Gemini API. With AI off, everything stays on your server.</li>
+      <li><b>AI-written drafts (optional):</b> if you add your own API key for an AI provider (Google Gemini, OpenAI, Anthropic Claude, Groq, OpenRouter, DeepSeek, Mistral or your own OpenAI-compatible endpoint), only the item being answered (review text, email text, lead message or document text) plus your business name, tone, sign-off and house rules are sent to the provider you chose. With AI off, everything stays on your server.</li>
       <li><b>Alerts (optional):</b> if you configure Twilio SMS or an outbound webhook (Zapier / Make / n8n), the notification title and body are sent to that provider.</li>
       <li><b>WhatsApp / Instagram / Facebook webhooks (optional):</b> messages customers send to your business are received from Meta and saved as leads in your workspace.</li>
     </ul>

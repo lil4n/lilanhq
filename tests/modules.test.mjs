@@ -2362,6 +2362,17 @@ test('AI providers: OpenAI-compatible, Anthropic and Gemini dispatch, custom bas
       assert.equal(ok.data.settings.model, 'gpt-4o-mini');
       assert.equal(ok.data.settings.hasKey, true);
       assert.ok(!JSON.stringify(ok.data).includes('sk-live-test'));
+      // Switching provider without a new key clears the old provider's key (so the UI can't claim the wrong key is saved).
+      const switched = await sendJson(base, '/api/settings', 'PUT', { aiProvider: 'anthropic', model: 'claude-3-5-haiku-latest' });
+      assert.equal(switched.res.status, 200);
+      assert.equal(switched.data.settings.aiProvider, 'anthropic');
+      assert.equal(switched.data.settings.hasKey, false, 'old provider key is cleared when switching without a new key');
+      // Custom provider needs a model name.
+      const noModel = await sendJson(base, '/api/settings', 'PUT', { aiProvider: 'custom', aiBaseUrl: 'https://api.example.com/v1', model: '' });
+      assert.equal(noModel.res.status, 400);
+      const withModel = await sendJson(base, '/api/settings', 'PUT', { aiProvider: 'custom', aiBaseUrl: 'https://api.example.com/v1', model: 'my-model', aiKey: 'k' });
+      assert.equal(withModel.res.status, 200);
+      assert.equal(withModel.data.settings.aiProvider, 'custom');
     });
   } finally {
     if (prev === undefined) delete process.env.AI_API_BASE; else process.env.AI_API_BASE = prev;

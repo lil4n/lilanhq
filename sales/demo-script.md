@@ -1,6 +1,6 @@
-# LilanHQ — 5-minute demo script (in person or screen recording — I don't call, all by message)
+# LilanHQ — 5-minute demo script (in person or screen recording — no calls needed)
 
-Open https://lilanhq.onrender.com/demo (or your local `/demo`) on a big screen, or record your screen while you click through it and send the recording by WhatsApp. I don't phone anyone - if they ring you, that's fine. Everything is the plumber demo workspace (Riverstone Plumbing & Heating).
+Open https://lilanhq.onrender.com/demo (or your local `/demo`) on a big screen, or record your screen while you click through it and send the recording by WhatsApp. No phone call needed. Everything is the plumber demo workspace (Riverstone Plumbing & Heating).
 
 | Time | Tab | Say | Do |
 | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ Open https://lilanhq.onrender.com/demo (or your local `/demo`) on a big screen, 
 ## Questions to ask at the end
 - "Which of those jobs costs you the most time right now?"
 - "What would have to be true for you to try it free for 14 days?"
-- "Want me to set it up for you? Just send your price list, review link and booking hours by message and I'll do the rest - I won't ring you; if you'd rather call, you're welcome to."
+- "Want me to set it up for you? Just send your price list, review link and booking hours by message and I'll do the rest - no calls needed."
 
 ## What NOT to promise
 - Don't say replies post to Google automatically — that needs Google Business Profile API approval; reviews come via the Gmail review-notification bridge or paste-in, and replies are copied into Google (or posted directly once approved).

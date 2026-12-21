@@ -1,6 +1,6 @@
 # LilanHQ — client go-live checklist (for you, the operator)
 
-Use this for every pilot client. Everything is done **over WhatsApp or email** - you don't call them. If the client rings you, answer if you're comfortable, or let it ring and reply by message. Total setup time: ~30-45 minutes once they send their details. Never share your own `store.json`.
+Use this for every pilot client. Everything is done **over WhatsApp or email - no calls needed**. Total setup time: ~30-45 minutes once they send their details. Never share your own `store.json`.
 
 ## 1. First message after they say yes
 
@@ -46,7 +46,7 @@ Send one WhatsApp/email with:
 1. Their link (e.g. `https://their-name.onrender.com` or the tunnel URL) and their login email + password.
 2. The 3 things to try first: **Today** (Reply now), **Leads → Log missed call**, **Quotes → New quote → Send via Gmail**.
 3. A reminder: nothing sends without their click; **Settings → Export workspace** and **Admin → Backups** are their safety net.
-4. Ask them to reply with any questions — "just message me - I won't ring you, and you're welcome to call if you'd rather."
+4. Ask them to reply with any questions — "no calls needed, just message me."
 
 ## 6. After handover
 

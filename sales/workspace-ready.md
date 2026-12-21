@@ -49,7 +49,7 @@ Use this when a pilot client says yes. You configure everything yourself (from t
 
 ## 5. End-of-pilot message (copy)
 
-> Hi [First name] — your 14-day pilot finishes on [date]. If you want to carry on it's €99 setup + €49/month solo (or €79/month for up to 5 staff), and as one of the first 3 pilots you keep the founding offer: setup fee waived + €29/month for 3 months. No auto-charge — just reply yes and I'll send the details. If not, I'll export your data into a JSON backup and close the workspace whenever you're ready.
+> Hi [First name] — your 14-day pilot finishes on [date]. If you want to carry on it's €99 setup + €49/month solo (or €79/month for up to 5 staff), and as one of the first 3 pilots you keep the founding offer: the €99 setup fee is waived and it's €29/month for 3 months, then €49/month. No auto-charge — just reply yes and I'll send the details. If not, I'll export your data into a JSON backup and close the workspace whenever you're ready.
 
 ## 6. If they ask for something you don't have yet
 

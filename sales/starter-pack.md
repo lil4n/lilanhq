@@ -103,7 +103,7 @@ Hi [Business name] — just checking you saw my message about the free LilanHQ p
 
 ## Common replies (short answers)
 
-- **"How much?"** → The 14-day pilot is free (no card, no auto-charge). If you keep it: €99 setup + €49/month solo, or €79/month for up to 5 staff. First 3 pilots get setup waived + €29/month for 3 months.
+- **"How much?"** → The 14-day pilot is free (no card, no auto-charge). If you keep it: €99 setup + €49/month solo, or €99 setup + €79/month for up to 5 staff. Founding offer for the first 3 pilots: the €99 setup fee is waived and it's €29/month for 3 months, then €49/month.
 - **"Does it answer my phone?"** → No — it doesn't answer calls. When you miss a call you log the number (or it comes in as a lead) and LilanHQ drafts the text-back, or sends it via Twilio if you connect your own Twilio account.
 - **"Do I need AI/API keys?"** → No. Smart replies are included and free. You can add your own AI key later if you want.
 - **"Is my data safe?"** → It stays in your own workspace on the server I set up; nothing is sent without your click; you can export everything as JSON any time.

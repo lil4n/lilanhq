@@ -50,7 +50,7 @@ Then send the demo link by message. Never ring the business unless they ask you 
 | --- | --- |
 | "I'm too busy." | "That's why I set it up for you — I just need a few details by message (price list, review link, hours) and I do the rest. No calls." |
 | "I already use [Podium/Jobber/etc]." | "Makes sense. LilanHQ is cheaper for the front-desk bits — reviews, Gmail replies, missed calls, quotes. If it doesn't do something yours does, you can stay with them." |
-| "How much is it?" | "Free for 14 days, including setup. After that €99 setup and €49 a month — and the first three pilot clients get €29 a month for 3 months." |
+| "How much is it?" | "Free for 14 days, including setup. After that €99 setup + €49 a month — and the first three pilot clients get the €99 setup fee waived and €29 a month for 3 months, then €49 a month." |
 | "Is my data safe?" | "It runs in your own workspace, nothing is sent or posted without your click, and you can export or delete everything any time." |
 | "Will it reply to customers on its own?" | "Never. Every reply waits for your click." |
 | "Does it need my Google password?" | "No — you sign in with Google on a Google page and it gets a revocable permission for Gmail and Calendar. You can disconnect in one click." |

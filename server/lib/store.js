@@ -198,6 +198,8 @@ function seedState(now) {
     leads,
     quotes,
     quoteSeq: { [String(yr)]: 2 },
+    invoices: [],
+    invoiceSeq: {},
     documents,
     catalogue: DEFAULT_CATALOGUE.map((c) => ({ ...c })),
     activity: [],
@@ -223,6 +225,15 @@ function deriveQuoteSeq(quotes) {
   return seq;
 }
 
+function deriveInvoiceSeq(invoices) {
+  const seq = {};
+  for (const inv of invoices || []) {
+    const m = String(inv.ref || '').match(/^INV-(\d{4})-(\d+)$/);
+    if (m) seq[m[1]] = Math.max(Number(seq[m[1]]) || 0, Number(m[2]));
+  }
+  return seq;
+}
+
 function normalizeState(parsed) {
   if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.reviews)) return null;
   parsed.settings = { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) };
@@ -241,6 +252,8 @@ function normalizeState(parsed) {
   parsed.emails = Array.isArray(parsed.emails) ? parsed.emails : [];
   parsed.leads = Array.isArray(parsed.leads) ? parsed.leads : [];
   parsed.quotes = Array.isArray(parsed.quotes) ? parsed.quotes : [];
+  parsed.invoices = Array.isArray(parsed.invoices) ? parsed.invoices : [];
+  if (!parsed.invoiceSeq || typeof parsed.invoiceSeq !== 'object') parsed.invoiceSeq = deriveInvoiceSeq(parsed.invoices);
   parsed.documents = Array.isArray(parsed.documents) ? parsed.documents : [];
   if (!Array.isArray(parsed.catalogue) || !parsed.catalogue.length) parsed.catalogue = DEFAULT_CATALOGUE.map((c) => ({ ...c }));
   if (!parsed.quoteSeq || typeof parsed.quoteSeq !== 'object') parsed.quoteSeq = deriveQuoteSeq(parsed.quotes);
@@ -261,7 +274,7 @@ function normalizeState(parsed) {
 }
 
 const FULL_ID_RE = /^[a-z]+_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const ID_PREFIX = { reviews: 'r', emails: 'e', leads: 'l', quotes: 'q', documents: 'd', activity: 'a', notifications: 'n' };
+const ID_PREFIX = { reviews: 'r', emails: 'e', leads: 'l', quotes: 'q', invoices: 'i', documents: 'd', activity: 'a', notifications: 'n' };
 
 /* Older stores (and imported workspaces) may hold short 8-hex ids from before public links used full UUIDs.
  * Upgrade every record id and keep activity/notification references pointing at the renamed items. */
@@ -445,6 +458,22 @@ function createStore(dataDir) {
     return 'Q-' + yr + '-' + String(next).padStart(4, '0');
   }
 
+  /* Monotonic invoice reference counter per year: deleting an invoice never frees its number. */
+  function nextInvoiceRef(now) {
+    const yr = new Date(now || Date.now()).getFullYear();
+    const key = String(yr);
+    let max = Number(state.invoiceSeq && state.invoiceSeq[key]) || 0;
+    for (const inv of state.invoices || []) {
+      const m = String(inv.ref || '').match(/^INV-(\d{4})-(\d+)$/);
+      if (m && Number(m[1]) === yr) max = Math.max(max, Number(m[2]));
+    }
+    const next = max + 1;
+    state.invoiceSeq = state.invoiceSeq || {};
+    state.invoiceSeq[key] = next;
+    save();
+    return 'INV-' + yr + '-' + String(next).padStart(4, '0');
+  }
+
   function addNotification(entry) {
     const item = { id: newId('n'), at: Date.now(), read: false, ...entry };
     state.notifications.unshift(item);
@@ -567,6 +596,20 @@ function createStore(dataDir) {
         return quote;
       });
       state.quoteSeq = deriveQuoteSeq(state.quotes);
+      // Sample invoice for the accepted quote so the money loop (quote -> invoice -> paid) is visible in the demo.
+      state.invoices = [];
+      const accQuote = state.quotes.find((q) => q.status === 'accepted');
+      if (accQuote) {
+        const invCreated = now - 1 * DAY;
+        state.invoices.push({
+          id: newId('i'), ref: 'INV-' + new Date(invCreated).getFullYear() + '-0001', quoteId: accQuote.id, quoteRef: accQuote.ref,
+          customerName: accQuote.customerName, customerEmail: accQuote.customerEmail, notes: accQuote.notes || '',
+          items: accQuote.items.map((it) => ({ ...it })), total: accQuote.total, currency: accQuote.currency || 'EUR',
+          status: 'unpaid', createdAt: invCreated, dueAt: invCreated + 14 * DAY, sentAt: invCreated + 3600000, emailedAt: invCreated + 3600000,
+          paidAt: null, reviewRequestedAt: null, lastReminderAt: null
+        });
+      }
+      state.invoiceSeq = deriveInvoiceSeq(state.invoices);
       // Sample extracted document.
       state.documents = (Array.isArray(s.documents) ? s.documents : []).map((d, i) => ({
         id: newId('d'), title: 'Invoice ' + d.ref + ' - ' + d.vendor, rawText: d.rawText || '',
@@ -583,6 +626,10 @@ function createStore(dataDir) {
         state.activity.push({ id: newId('a'), at: now - 2 * 3600000, module: 'quotes', type: 'quote_accepted', itemId: acc.id, who: acc.customerName, label: acc.ref });
         state.notifications.push({ id: newId('n'), at: now - 2 * 3600000, read: false, module: 'quotes', type: 'quote_accepted', itemId: acc.id, title: 'Quote ' + acc.ref + ' accepted', body: acc.customerName + ' accepted the quote.' });
       }
+      const seedInv = state.invoices[0];
+      if (seedInv) {
+        state.activity.push({ id: newId('a'), at: now - 3600000, module: 'invoices', type: 'invoice_sent', itemId: seedInv.id, who: seedInv.customerName, label: seedInv.ref });
+      }
       state.activity.sort((a, b) => b.at - a.at);
     }
     save();
@@ -591,7 +638,7 @@ function createStore(dataDir) {
 
   function importWorkspace(data) {
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw Object.assign(new Error('That file is not a LilanHQ workspace export.'), { status: 400 });
-    const collections = ['reviews', 'emails', 'leads', 'quotes', 'documents', 'activity', 'notifications'];
+    const collections = ['reviews', 'emails', 'leads', 'quotes', 'invoices', 'documents', 'activity', 'notifications'];
     for (const k of collections) {
       if (data[k] !== undefined && !Array.isArray(data[k])) throw Object.assign(new Error('Invalid workspace file (' + k + ' must be a list).'), { status: 400 });
       if (Array.isArray(data[k]) && data[k].length > 5000) throw Object.assign(new Error('Workspace file is too large.'), { status: 413 });
@@ -609,11 +656,13 @@ function createStore(dataDir) {
     state.emails = Array.isArray(data.emails) ? data.emails : [];
     state.leads = Array.isArray(data.leads) ? data.leads : [];
     state.quotes = Array.isArray(data.quotes) ? data.quotes : [];
+    state.invoices = Array.isArray(data.invoices) ? data.invoices : [];
     state.documents = Array.isArray(data.documents) ? data.documents : [];
     state.activity = Array.isArray(data.activity) ? data.activity.slice(0, 200) : [];
     state.notifications = Array.isArray(data.notifications) ? data.notifications.slice(0, 100) : [];
     migrateLegacyIds(state);
     state.quoteSeq = deriveQuoteSeq(state.quotes);
+    state.invoiceSeq = deriveInvoiceSeq(state.invoices);
     save();
     return state;
   }
@@ -622,6 +671,7 @@ function createStore(dataDir) {
     const keepSettings = { ...state.settings };
     const keepCatalogue = state.catalogue.map((c) => ({ ...c }));
     const keepSeq = { ...(state.quoteSeq || {}) };
+    const keepInvSeq = { ...(state.invoiceSeq || {}) };
     const keepGmail = state.gmail ? { ...state.gmail } : null;
     const keepAuth = state.auth ? { ...state.auth } : null;
     const keepPush = state.push ? { ...state.push } : null;
@@ -635,6 +685,7 @@ function createStore(dataDir) {
     state.settings = keepSettings;
     state.catalogue = keepCatalogue;
     state.quoteSeq = keepSeq;
+    state.invoiceSeq = keepInvSeq;
     if (keepGmail) state.gmail = keepGmail;
     if (keepAuth) state.auth = keepAuth;
     if (keepPush) state.push = keepPush;
@@ -648,6 +699,7 @@ function createStore(dataDir) {
     state.emails = [];
     state.leads = [];
     state.quotes = [];
+    state.invoices = [];
     state.documents = [];
     state.activity = [];
     state.notifications = [];
@@ -684,7 +736,7 @@ function createStore(dataDir) {
   return {
     publicSettings, getSettings, getActivity, getCatalogue,
     getCollection, getItem, addItem, updateItem, deleteItem,
-    addCatalogueItem, deleteCatalogueItem, replaceCatalogue, nextQuoteRef,
+    addCatalogueItem, deleteCatalogueItem, replaceCatalogue, nextQuoteRef, nextInvoiceRef,
     addNotification, getNotifications, markNotificationsRead,
     applyPreset,
     getGmail, updateGmail,

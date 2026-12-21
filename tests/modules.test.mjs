@@ -2673,3 +2673,78 @@ test('XSS regression: public quote page escapes customer-controlled fields and d
     assert.match(intake.res.headers.get('content-type') || '', /application\/json/);
   });
 });
+
+test('Invoices money loop: accepted quote -> invoice -> paid -> review request, manual invoice, public page, validation', async () => {
+  await withServer(async (base) => {
+    await sendJson(base, '/api/settings', 'PUT', { reviewLink: 'https://g.page/r/test-plumber/review' });
+    const st0 = await (await fetch(base + '/api/state')).json();
+    const svc = st0.catalogue[0];
+    const q = await sendJson(base, '/api/quotes', 'POST', { customerName: 'Aoife Byrne', customerEmail: 'aoife@example.com', notes: 'Boiler job', items: [{ id: svc.id, qty: 2 }] });
+    assert.equal(q.res.status, 201);
+    const qid = q.data.quote.id;
+    // Draft quote cannot be invoiced yet.
+    assert.equal((await sendJson(base, '/api/invoices', 'POST', { quoteId: qid })).res.status, 409);
+    assert.equal((await sendJson(base, '/api/quotes/' + qid + '/send', 'POST', {})).res.status, 200);
+    assert.equal((await sendJson(base, '/api/quotes/' + qid + '/accept', 'POST', {})).res.status, 200);
+    // Accepted quote -> invoice.
+    const invRes = await sendJson(base, '/api/invoices', 'POST', { quoteId: qid });
+    assert.equal(invRes.res.status, 201);
+    const inv = invRes.data.invoice;
+    assert.match(inv.id, /^i_[0-9a-f-]{36}$/);
+    assert.match(inv.ref, /^INV-\d{4}-0001$/);
+    assert.equal(inv.status, 'unpaid');
+    assert.equal(inv.quoteId, qid);
+    assert.equal(inv.total, q.data.quote.total);
+    assert.ok(inv.dueAt > inv.createdAt);
+    // One invoice per quote.
+    const dup = await sendJson(base, '/api/invoices', 'POST', { quoteId: qid });
+    assert.equal(dup.res.status, 409);
+    // Public invoice page renders and escapes.
+    const page = await fetch(base + '/invoice/' + inv.id);
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    assert.ok(html.includes('INVOICE') && html.includes(inv.ref) && html.includes('Aoife Byrne'));
+    assert.equal((await fetch(base + '/invoice/i_00000000-0000-0000-0000-000000000000')).status, 404);
+    // Review request requires paid; reminder requires unpaid; email without Gmail is 409.
+    assert.equal((await sendJson(base, '/api/invoices/' + inv.id + '/review-request', 'POST', {})).res.status, 409);
+    assert.equal((await sendJson(base, '/api/invoices/' + inv.id + '/email', 'POST', { text: 'Hi' })).res.status, 409);
+    const rem = await sendJson(base, '/api/invoices/' + inv.id + '/reminder', 'POST', {});
+    assert.equal(rem.res.status, 200);
+    assert.ok(rem.data.invoice.lastReminderAt > 0);
+    // Mark paid -> review request draft -> mark sent -> mark unpaid -> paid again.
+    const paid = await sendJson(base, '/api/invoices/' + inv.id + '/mark-paid', 'POST', {});
+    assert.equal(paid.res.status, 200);
+    assert.equal(paid.data.invoice.status, 'paid');
+    assert.ok(paid.data.invoice.paidAt > 0);
+    assert.equal((await sendJson(base, '/api/invoices/' + inv.id + '/mark-paid', 'POST', {})).res.status, 409);
+    assert.equal((await sendJson(base, '/api/invoices/' + inv.id + '/reminder', 'POST', {})).res.status, 409);
+    const rd = await sendJson(base, '/api/invoices/' + inv.id + '/review-request', 'POST', {});
+    assert.equal(rd.res.status, 200);
+    assert.match(rd.data.draft, /https:\/\/g\.page\/r\/test-plumber\/review/);
+    const rs = await sendJson(base, '/api/invoices/' + inv.id + '/review-request', 'POST', { sent: true });
+    assert.equal(rs.res.status, 200);
+    assert.ok(rs.data.invoice.reviewRequestedAt > 0);
+    const unpaid = await sendJson(base, '/api/invoices/' + inv.id + '/mark-unpaid', 'POST', {});
+    assert.equal(unpaid.res.status, 200);
+    assert.equal(unpaid.data.invoice.status, 'unpaid');
+    // Manual invoice validation + creation + delete.
+    assert.equal((await sendJson(base, '/api/invoices', 'POST', { customerName: '', customerEmail: 'x@example.com', items: [{ id: svc.id, qty: 1 }] })).res.status, 400);
+    assert.equal((await sendJson(base, '/api/invoices', 'POST', { customerName: 'Bob', customerEmail: 'nope', items: [{ id: svc.id, qty: 1 }] })).res.status, 400);
+    assert.equal((await sendJson(base, '/api/invoices', 'POST', { customerName: 'Bob', customerEmail: 'bob@example.com', items: [] })).res.status, 400);
+    const manual = await sendJson(base, '/api/invoices', 'POST', { customerName: 'Bob Smith', customerEmail: 'bob@example.com', notes: 'Tap fix', items: [{ id: svc.id, qty: 1 }] });
+    assert.equal(manual.res.status, 201);
+    assert.match(manual.data.invoice.ref, /^INV-\d{4}-0002$/);
+    const del = await sendJson(base, '/api/invoices/' + manual.data.invoice.id, 'DELETE', {});
+    assert.equal(del.res.status, 200);
+    assert.ok(!del.data.state.invoices.some((x) => x.id === manual.data.invoice.id));
+    // State lists invoices; demo (plumber preset) seeds one invoice.
+    const stEnd = await (await fetch(base + '/api/state')).json();
+    assert.equal(stEnd.invoices.length, 1);
+    const dr = await fetch(base + '/demo', { redirect: 'manual' });
+    const dc = String(dr.headers.get('set-cookie') || '').split(';')[0];
+    const dst = await (await fetch(base + '/api/state', { headers: { cookie: dc, 'x-lhq-demo': '1' } })).json();
+    assert.equal(dst.invoices.length, 1);
+    assert.equal(dst.invoices[0].customerName, 'David Byrne');
+    assert.equal(dst.invoices[0].status, 'unpaid');
+  });
+});

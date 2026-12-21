@@ -16,6 +16,7 @@ const { templateReply, draftReply } = require('./lib/reply');
 const { classifyEmail, draftEmailReply, templateEmailReply } = require('./lib/emails');
 const { temperatureOf, draftLeadReply, draftLeadFollowUp, templateLeadReply } = require('./lib/leads');
 const { buildQuote, quoteDocumentHtml, round2 } = require('./lib/quotes');
+const invoicesLib = require('./lib/invoices');
 const { extractDocument, sanitizeExtracted, titleFor, DOC_TYPES, CURRENCIES } = require('./lib/documents');
 const gmailLib = require('./lib/gmail');
 const authLib = require('./lib/auth');
@@ -1079,11 +1080,12 @@ function createApp(opts) {
     const emails = store.getCollection('emails').slice().sort((a, b) => (b.receivedAt || 0) - (a.receivedAt || 0));
     const leads = store.getCollection('leads').slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     const quotes = store.getCollection('quotes').slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    const invoices = store.getCollection('invoices').slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     const documents = store.getCollection('documents').slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     const bookings = leads.filter((l) => l.booking).map((l) => Object.assign({ leadId: l.id, name: l.name || '', phone: l.phone || '', email: l.email || '', status: l.status || '' }, l.booking));
     return {
       settings: store.publicSettings(),
-      reviews, emails, leads, quotes, documents, bookings,
+      reviews, emails, leads, quotes, invoices, documents, bookings,
       catalogue: store.getCatalogue(),
       activity: store.getActivity().slice(0, 200),
       notifications: store.getNotifications().slice(0, 50),
@@ -1647,6 +1649,138 @@ function createApp(opts) {
     }
     if (method === 'DELETE' && !action) {
       store.deleteItem('quotes', id);
+      return json(res, 200, { ok: true, state: statePayload() });
+    }
+    return json(res, 404, { error: 'Unknown API route.' });
+  }
+
+  /* ---------- invoices (quote -> invoice -> paid -> review request) ---------- */
+
+  async function handleInvoices(req, res, method, id, action) {
+    if (method === 'POST' && !id) {
+      const body = await readBody(req);
+      const now = Date.now();
+      const settings = store.getSettings();
+      const dueDays = 14;
+      let base;
+      if (body.quoteId !== undefined) {
+        if (typeof body.quoteId !== 'string') return json(res, 400, { error: 'Invalid quote.' });
+        const quote = store.getItem('quotes', String(body.quoteId));
+        if (!quote) return json(res, 404, { error: 'Quote not found.' });
+        if (quote.status !== 'accepted') return json(res, 409, { error: 'Only accepted quotes can be turned into an invoice.' });
+        const existing = store.getCollection('invoices').find((inv) => inv.quoteId === quote.id);
+        if (existing) return json(res, 409, { error: 'This quote already has an invoice (' + existing.ref + ').' });
+        base = { customerName: quote.customerName, customerEmail: quote.customerEmail, notes: quote.notes || '', items: quote.items.map((it) => ({ ...it })), total: quote.total, currency: quote.currency || settings.currency || 'EUR', quoteId: quote.id, quoteRef: quote.ref };
+      } else {
+        if (tooLong(body.customerName, 80)) return json(res, 400, { error: 'Customer name is too long (max 80 characters).' });
+        if (tooLong(body.customerEmail, 120)) return json(res, 400, { error: 'Customer email is too long (max 120 characters).' });
+        if (tooLong(body.notes, 1000)) return json(res, 400, { error: 'Notes are too long (max 1000 characters).' });
+        const customerName = cleanStr(body.customerName, 80);
+        const customerEmail = cleanStr(body.customerEmail, 120);
+        if (customerName.length < 1) return json(res, 400, { error: 'Please enter the customer name.' });
+        if (!EMAIL_RE.test(customerEmail)) return json(res, 400, { error: 'Please enter a valid customer email.' });
+        if (!Array.isArray(body.items) || !body.items.length) return json(res, 400, { error: 'Pick at least one service for the invoice.' });
+        for (const it of body.items) {
+          if (!it || typeof it !== 'object' || Array.isArray(it)) return json(res, 400, { error: 'Invalid invoice items.' });
+        }
+        let built;
+        try {
+          built = buildQuote({ customerName, customerEmail, notes: cleanStr(body.notes, 1000), items: body.items }, store.getCatalogue(), 'PENDING', now, { currency: settings.currency, validDays: settings.quoteValidDays });
+        } catch (err) {
+          return json(res, err.status || 400, { error: err.message || 'Could not build the invoice.' });
+        }
+        base = { customerName: built.customerName, customerEmail: built.customerEmail, notes: built.notes, items: built.items, total: built.total, currency: built.currency, quoteId: null, quoteRef: '' };
+      }
+      const invoice = Object.assign({ id: newId('i'), ref: store.nextInvoiceRef(now) }, base, { status: 'unpaid', createdAt: now, dueAt: now + dueDays * 86400000, sentAt: null, emailedAt: null, paidAt: null, reviewRequestedAt: null, lastReminderAt: null });
+      store.addItem('invoices', invoice);
+      store.addActivity({ module: 'invoices', type: 'invoice_created', itemId: invoice.id, who: invoice.customerName, label: invoice.ref });
+      return json(res, 201, { invoice, state: statePayload() });
+    }
+    if (!id) return json(res, 404, { error: 'Unknown API route.' });
+    const invoice = store.getItem('invoices', id);
+    if (!invoice) return json(res, 404, { error: 'Invoice not found.' });
+
+    if (method === 'POST' && action === 'email') {
+      if (invoice.status === 'paid') return json(res, 409, { error: 'This invoice is already paid.' });
+      const g = store.getGmail();
+      if (!g.tokens || !g.tokens.refreshToken) return json(res, 409, { error: 'Reconnect Gmail in Admin -> Gmail to send invoices by email (or use Open in Gmail).' });
+      if (!EMAIL_RE.test(String(invoice.customerEmail || ''))) return json(res, 422, { error: 'This invoice has no usable customer email.' });
+      const body = await readBody(req);
+      if (tooLong(body.text, 4000)) return json(res, 400, { error: 'Invoice email is too long (max 4000 characters).' });
+      const text = typeof body.text === 'string' && body.text.trim() ? body.text.replace(/\r\n/g, '\n').trim().slice(0, 4000) : invoicesLib.invoiceEmailText(invoice, store.getSettings());
+      try {
+        const accessToken = await gmailAccessToken();
+        const raw = gmailLib.buildRawReply({ to: invoice.customerEmail, subject: 'Invoice ' + invoice.ref + ' from ' + (store.getSettings().businessName || 'us'), body: text, plain: true });
+        await gmailLib.sendReply(accessToken, raw, '', fetch);
+      } catch (err) {
+        const cur = store.getGmail();
+        if (cur.tokens) store.updateGmail({ lastError: String(err.message || 'Send failed').slice(0, 180) });
+        return json(res, 502, { error: 'Gmail send failed: ' + (err.message || 'unknown error') });
+      }
+      const now = Date.now();
+      const updated = store.updateItem('invoices', id, { emailedAt: now, sentAt: invoice.sentAt || now });
+      store.addActivity({ module: 'invoices', type: 'invoice_sent', itemId: id, who: updated.customerName, label: updated.ref, via: 'gmail' });
+      return json(res, 200, { invoice: updated, state: statePayload() });
+    }
+    if (method === 'POST' && action === 'reminder') {
+      if (invoice.status === 'paid') return json(res, 409, { error: 'This invoice is already paid.' });
+      const body = await readBody(req);
+      if (tooLong(body.text, 1500)) return json(res, 400, { error: 'Reminder is too long (max 1500 characters).' });
+      const text = typeof body.text === 'string' && body.text.trim() ? body.text.replace(/\r\n/g, '\n').trim().slice(0, 1500) : invoicesLib.invoiceReminderText(invoice, store.getSettings());
+      let via = 'demo';
+      if (body.sendViaGmail === true) {
+        const g = store.getGmail();
+        if (!g.tokens || !g.tokens.refreshToken) return json(res, 409, { error: 'Reconnect Gmail in Admin -> Gmail to send this reminder (or copy it yourself).' });
+        if (!EMAIL_RE.test(String(invoice.customerEmail || ''))) return json(res, 422, { error: 'This invoice has no usable customer email.' });
+        try {
+          const accessToken = await gmailAccessToken();
+          const raw = gmailLib.buildRawReply({ to: invoice.customerEmail, subject: 'Friendly reminder: invoice ' + invoice.ref + ' from ' + (store.getSettings().businessName || 'us'), body: text, plain: true });
+          await gmailLib.sendReply(accessToken, raw, '', fetch);
+          via = 'gmail';
+        } catch (err) {
+          const cur = store.getGmail();
+          if (cur.tokens) store.updateGmail({ lastError: String(err.message || 'Send failed').slice(0, 180) });
+          return json(res, 502, { error: 'Gmail send failed: ' + (err.message || 'unknown error') });
+        }
+      }
+      const updated = store.updateItem('invoices', id, { lastReminderAt: Date.now(), lastReminderVia: via });
+      store.addActivity({ module: 'invoices', type: 'invoice_reminder', itemId: id, who: updated.customerName, label: updated.ref, via });
+      return json(res, 200, { invoice: updated, state: statePayload() });
+    }
+    if (method === 'POST' && action === 'mark-paid') {
+      if (invoice.status === 'paid') return json(res, 409, { error: 'This invoice is already paid.' });
+      const now = Date.now();
+      const updated = store.updateItem('invoices', id, { status: 'paid', paidAt: now });
+      store.addActivity({ module: 'invoices', type: 'invoice_paid', itemId: id, who: updated.customerName, label: updated.ref });
+      notify({ module: 'invoices', type: 'invoice_paid', itemId: updated.id, title: 'Invoice ' + updated.ref + ' paid', body: updated.customerName + ' paid ' + invoicesLib.formatMoney(updated.total, updated.currency) + '.' });
+      return json(res, 200, { invoice: updated, state: statePayload() });
+    }
+    if (method === 'POST' && action === 'mark-unpaid') {
+      if (invoice.status !== 'paid') return json(res, 409, { error: 'This invoice is not marked as paid.' });
+      const updated = store.updateItem('invoices', id, { status: 'unpaid', paidAt: null });
+      store.addActivity({ module: 'invoices', type: 'invoice_unpaid', itemId: id, who: updated.customerName, label: updated.ref });
+      return json(res, 200, { invoice: updated, state: statePayload() });
+    }
+    if (method === 'POST' && action === 'review-request') {
+      if (invoice.status !== 'paid') return json(res, 409, { error: 'Mark the invoice as paid first - review requests are for finished, paid jobs.' });
+      const body = await readBody(req);
+      const s = store.getSettings();
+      const first = String(invoice.customerName || '').trim().split(/\s+/)[0] || 'there';
+      const biz = s.businessName || 'us';
+      const link = String(s.reviewLink || '').trim();
+      const sig = s.signature || biz;
+      const draft = 'Hi ' + first + ', thanks again for choosing ' + biz + '! If you have a minute, a quick Google review really helps us' + (link ? ': ' + link : '.') + ' Thank you! ' + sig;
+      if (body.sent === true) {
+        const now = Date.now();
+        const updated = store.updateItem('invoices', id, { reviewRequestedAt: now, reviewDraft: draft });
+        store.addActivity({ module: 'invoices', type: 'review_requested', itemId: id, who: updated.customerName, label: updated.ref, reply: draft });
+        return json(res, 200, { invoice: updated, draft, state: statePayload() });
+      }
+      const updated = store.updateItem('invoices', id, { reviewDraft: draft });
+      return json(res, 200, { invoice: updated, draft, state: statePayload() });
+    }
+    if (method === 'DELETE' && !action) {
+      store.deleteItem('invoices', id);
       return json(res, 200, { ok: true, state: statePayload() });
     }
     return json(res, 404, { error: 'Unknown API route.' });
@@ -2366,6 +2500,7 @@ function createApp(opts) {
     if (resource === 'emails') return handleEmails(req, res, method, id, action);
     if (resource === 'leads') return handleLeads(req, res, method, id, action);
     if (resource === 'quotes') return handleQuotes(req, res, method, id, action);
+    if (resource === 'invoices') return handleInvoices(req, res, method, id, action);
     if (resource === 'documents') return handleDocuments(req, res, method, id, action);
 
     if (resource === 'catalogue') {
@@ -2503,9 +2638,17 @@ function createApp(opts) {
       }
       if (req.method === 'GET' && url.pathname.startsWith('/quote/')) {
         const qid = safeDecode(url.pathname.slice('/quote/'.length).replace(/\/+$/, ''));
-        const quote = qid ? store.getItem('quotes', qid) : null;
+        const qStore = url.searchParams.get('demo') === '1' ? demoStoreFor(String(parseCookies(req).lhq_demo_sid || '')) : store;
+        const quote = qid ? qStore.getItem('quotes', qid) : null;
         if (!quote) return html(res, 404, '<!doctype html><meta charset="utf-8"><title>Quote not found</title><body style="font-family:system-ui;padding:40px"><h1>Quote not found</h1><p><a href="/app#quotes">Back to dashboard</a></p></body>');
-        return html(res, 200, quoteDocumentHtml(quote, store.getSettings()));
+        return html(res, 200, quoteDocumentHtml(quote, qStore.getSettings()));
+      }
+      if (req.method === 'GET' && url.pathname.startsWith('/invoice/')) {
+        const iid = safeDecode(url.pathname.slice('/invoice/'.length).replace(/\/+$/, ''));
+        const iStore = url.searchParams.get('demo') === '1' ? demoStoreFor(String(parseCookies(req).lhq_demo_sid || '')) : store;
+        const invoice = iid ? iStore.getItem('invoices', iid) : null;
+        if (!invoice) return html(res, 404, '<!doctype html><meta charset="utf-8"><title>Invoice not found</title><body style="font-family:system-ui;padding:40px"><h1>Invoice not found</h1><p><a href="/app#invoices">Back to dashboard</a></p></body>');
+        return html(res, 200, invoicesLib.invoiceDocumentHtml(invoice, iStore.getSettings()));
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         res.writeHead(405, { 'content-type': 'text/plain; charset=utf-8' });

@@ -1,6 +1,6 @@
 /* LilanHQ service worker: offline shell cache + Web Push notifications. */
-var CACHE = 'lilanhq-v2';
-var CORE = ['/app', '/login', '/enquiry', '/book', '/logo.svg', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
+var CACHE = 'lilanhq-v3';
+var CORE = ['/app', '/login', '/enquiry', '/book', '/logo.svg', '/manifest.webmanifest', '/icon-180.png', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(

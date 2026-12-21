@@ -4,7 +4,7 @@ Use this for every pilot client. Everything is done **over WhatsApp or email - n
 
 ## 1. First message after they say yes
 
-Send the demo link, pilot agreement and privacy note, then ask these 5 questions in one message:
+The `/apply` form only asks **3 things** (name, business name, WhatsApp or email) - you ask the rest personally, so the client never fills in a long form. Once they apply or reply yes, send the demo link, pilot agreement and privacy note, then ask these 5 questions in one message:
 
 1. Business name, phone number, address / service area
 2. Your top 8 services and prices (one per line: `Service | price`)

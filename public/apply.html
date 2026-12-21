@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Apply for the free LilanHQ pilot</title>
-<meta name="description" content="Apply for a free 14-day LilanHQ pilot. Done-for-you setup over WhatsApp or email - no calls needed, no auto-charge.">
+<meta name="description" content="Apply for a free 14-day LilanHQ pilot. Leave your name, business and WhatsApp or email - I'll ask 5 quick questions and set everything up for you. No calls, no auto-charge.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2322335f'/%3E%3Cstop offset='.55' stop-color='%230e1a36'/%3E%3Cstop offset='1' stop-color='%23070d1c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='60' height='60' rx='19' fill='url(%23g)'/%3E%3Cpath d='M21.5 17.5v24.9c0 2.6 2.1 4.6 4.6 4.6h17.4' fill='none' stroke='white' stroke-width='7.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='43.6' cy='19.6' r='5.5' fill='%23ffb224'/%3E%3C/svg%3E">
 <style>
   * { box-sizing: border-box; }
@@ -31,14 +31,16 @@
   .sub { margin: 10px 0 18px; font-size: 14px; line-height: 1.55; color: var(--muted); }
   .perks { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 20px; }
   .perk { font-size: 11.5px; font-weight: 600; color: var(--ink-2); background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 6px 11px; }
-  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .field { margin-bottom: 14px; }
-  label { display: block; font-size: 12px; font-weight: 650; color: var(--ink-2); margin-bottom: 6px; letter-spacing: -.005em; }
+  label { display: block; font-size: 12.5px; font-weight: 650; color: var(--ink-2); margin-bottom: 6px; letter-spacing: -.005em; }
   label .opt { font-weight: 500; color: var(--faint); }
-  input, select, textarea { width: 100%; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--bg); color: var(--ink); padding: 11px 13px; font-family: inherit; font-size: 16px; line-height: 1.5; outline: none; transition: border-color .2s, box-shadow .2s; }
-  input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-  textarea { min-height: 96px; resize: vertical; }
+  input { width: 100%; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--bg); color: var(--ink); padding: 12px 13px; font-family: inherit; font-size: 16px; line-height: 1.5; outline: none; transition: border-color .2s, box-shadow .2s; }
+  input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 20px; padding: 0; list-style: none; }
+  .steps li { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 11px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+  .steps b { display: block; font-family: var(--mono); font-size: 9px; letter-spacing: .14em; color: var(--accent-ink); margin-bottom: 3px; }
+  .steps span { color: var(--ink-2); font-weight: 600; }
   .btn { width: 100%; height: 50px; border: none; border-radius: 999px; background: var(--ink); color: #fff; font-family: inherit; font-size: 14.5px; font-weight: 650; cursor: pointer; margin-top: 4px; transition: opacity .2s; }
   .btn:disabled { opacity: .55; cursor: default; }
   .err { margin: 12px 0 0; font-size: 13px; color: var(--red); background: var(--red-soft); border-radius: 10px; padding: 10px 12px; display: none; line-height: 1.45; }
@@ -52,27 +54,7 @@
   .done h2 { margin: 0 0 8px; font-size: 23px; font-weight: 800; letter-spacing: -.035em; }
   .done p { margin: 0 auto; font-size: 14px; line-height: 1.6; color: var(--muted); max-width: 42ch; }
   .done a { display: inline-block; margin-top: 16px; font-size: 13.5px; font-weight: 650; color: var(--accent-ink); text-decoration: none; }
-
-  /* custom trade dropdown */
-  .dd { position: relative; }
-  .dd-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--bg); color: var(--ink); padding: 11px 13px; font: inherit; font-size: 16px; line-height: 1.5; cursor: pointer; text-align: left; transition: border-color .2s, box-shadow .2s; }
-  .dd-btn:hover { border-color: var(--accent); }
-  .dd-btn:focus-visible, .dd.open .dd-btn { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-  .dd-val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .dd-val.placeholder { color: var(--muted); }
-  .dd-chev { flex: none; color: var(--muted); transition: transform .2s; }
-  .dd.open .dd-chev { transform: rotate(180deg); }
-  .dd-panel { position: absolute; z-index: 40; left: 0; right: 0; top: calc(100% + 6px); background: var(--card); border: 1px solid var(--line-strong); border-radius: 14px; box-shadow: 0 18px 40px -18px rgba(23, 48, 96, .35); padding: 8px; }
-  .dd-search { padding: 9px 11px; font-size: 15px; margin-bottom: 6px; }
-  .dd-list { max-height: 250px; overflow-y: auto; scrollbar-width: thin; }
-  .dd-grp { font-family: var(--mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); padding: 9px 8px 4px; }
-  .dd-opt { display: block; width: 100%; text-align: left; border: none; background: none; padding: 8px 10px; border-radius: 8px; font: inherit; font-size: 14.5px; color: var(--ink); cursor: pointer; }
-  .dd-opt:hover, .dd-opt:focus-visible { background: var(--accent-soft); outline: none; }
-  .dd-opt.on { background: var(--accent-soft); font-weight: 650; color: var(--accent-ink); }
-  .dd-empty { padding: 10px 8px; font-size: 13px; color: var(--muted); }
-  .dd-other { color: var(--accent-ink); font-weight: 600; }
-  #f-customTrade { margin-top: 8px; }
-  @media (max-width: 560px) { .card { padding: 24px 18px; } h1 { font-size: 24px; } .row { grid-template-columns: 1fr; gap: 0; } }
+  @media (max-width: 560px) { .card { padding: 24px 18px; } h1 { font-size: 24px; } .steps { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -85,158 +67,42 @@
     <div id="formView">
       <div class="eyebrow">Free 14-day pilot</div>
       <h1>Start your free pilot.</h1>
-      <p class="sub">Tell me a few things about your business and I&rsquo;ll set up your own LilanHQ workspace for free &mdash; service preset, price list, enquiry form, booking page and review link. No calls needed: everything is arranged over WhatsApp or email.</p>
+      <p class="sub">Don&rsquo;t fill in a long form &mdash; leave your name, business and WhatsApp or email. I&rsquo;ll message you the 5 quick questions I need, then build your own LilanHQ workspace for you: price list, enquiry form, booking page and review link.</p>
       <div class="perks"><span class="perk">14 days free</span><span class="perk">Done-for-you setup</span><span class="perk">No auto-charge</span><span class="perk">No calls needed</span></div>
+      <ol class="steps">
+        <li><b>01</b><span>You leave 3 things</span> &mdash; name, business, WhatsApp or email</li>
+        <li><b>02</b><span>I ask 5 quick questions</span> &mdash; services, prices, hours, review link</li>
+        <li><b>03</b><span>I build it for you</span> &mdash; you just connect your own Gmail (and Instagram/socials if you want)</li>
+      </ol>
       <form id="applyForm" novalidate>
-        <div class="row">
-          <div class="field">
-            <label for="f-name">Your name</label>
-            <input id="f-name" type="text" maxlength="80" autocomplete="name" placeholder="e.g. Emma Wilson" required>
-          </div>
-          <div class="field">
-            <label for="f-business">Business name</label>
-            <input id="f-business" type="text" maxlength="80" autocomplete="organization" placeholder="e.g. Riverstone Plumbing" required>
-          </div>
-        </div>
-        <div class="row">
-          <div class="field">
-            <label id="tradeLabel" for="tradeBtn">Trade</label>
-            <div class="dd" id="tradeDd">
-              <button class="dd-btn" type="button" id="tradeBtn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="tradeLabel tradeBtnText">
-                <span id="tradeBtnText" class="dd-val">Plumber</span>
-                <svg class="dd-chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-              </button>
-              <div class="dd-panel" id="tradePanel" hidden>
-                <input class="dd-search" id="tradeSearch" type="search" placeholder="Search trades..." aria-label="Search trades" autocomplete="off">
-                <div class="dd-list" id="tradeList" role="listbox" aria-labelledby="tradeLabel"></div>
-              </div>
-            </div>
-            <input type="hidden" id="f-trade" value="Plumber">
-            <input id="f-customTrade" type="text" maxlength="80" placeholder="Type your trade (e.g. Padel coach, Dog walker...)" aria-label="Your trade" hidden>
-          </div>
-          <div class="field">
-            <label for="f-area">City / area</label>
-            <input id="f-area" type="text" maxlength="80" placeholder="e.g. Dublin or Mallorca">
-          </div>
-        </div>
-        <div class="row">
-          <div class="field">
-            <label for="f-email">Email</label>
-            <input id="f-email" type="email" maxlength="120" autocomplete="email" placeholder="you@business.com" required>
-          </div>
-          <div class="field">
-            <label for="f-phone">Phone / WhatsApp</label>
-            <input id="f-phone" type="tel" maxlength="40" autocomplete="tel" placeholder="+353 87 123 4567" required>
-          </div>
+        <div class="field">
+          <label for="f-name">Your name</label>
+          <input id="f-name" type="text" maxlength="80" autocomplete="name" placeholder="e.g. Emma Wilson" required>
         </div>
         <div class="field">
-          <label for="f-services">Services &amp; prices <span class="opt">(optional &mdash; rough is fine)</span></label>
-          <textarea id="f-services" maxlength="1200" placeholder="e.g. Call-out &amp; diagnosis 60&#10;Boiler service 90&#10;Leak repair (from) 120&#10;&#10;or for a coach: 1-to-1 lesson 50&#10;5-lesson pack 225"></textarea>
-        </div>
-        <div class="row">
-          <div class="field">
-            <label for="f-review">Google review link <span class="opt">(optional)</span></label>
-            <input id="f-review" type="url" maxlength="300" placeholder="https://g.page/r/.../review">
-          </div>
-          <div class="field">
-            <label for="f-hours">Booking hours <span class="opt">(optional)</span></label>
-            <input id="f-hours" type="text" maxlength="200" placeholder="e.g. Mon-Fri 9-5, Sat 9-1">
-          </div>
+          <label for="f-business">Business name</label>
+          <input id="f-business" type="text" maxlength="80" autocomplete="organization" placeholder="e.g. Riverstone Plumbing" required>
         </div>
         <div class="field">
-          <label for="f-message">Anything else? <span class="opt">(optional)</span></label>
-          <textarea id="f-message" maxlength="600" placeholder="e.g. I also want a booking page for my website, or I'm interested in SMS text-backs."></textarea>
+          <label for="f-contact">WhatsApp or email <span class="opt">&mdash; wherever you want my reply</span></label>
+          <input id="f-contact" type="text" maxlength="140" autocomplete="on" placeholder="e.g. +353 87 123 4567 or emma@email.com" required>
         </div>
         <div class="hp" aria-hidden="true"><label for="f-company">Company</label><input id="f-company" type="text" tabindex="-1" autocomplete="off"></div>
-        <button class="btn" id="applyBtn" type="submit">Apply for the free pilot</button>
+        <button class="btn" id="applyBtn" type="submit">Send my details</button>
         <p class="err" id="applyErr" role="alert"></p>
-        <p class="fine">I&rsquo;ll reply within a day to set everything up. Nothing is charged during the pilot and there is no auto-charge afterwards. <a href="/demo">Look around the live demo first &rarr;</a></p>
+        <p class="fine">That&rsquo;s all for now &mdash; I&rsquo;ll reply within a day with the 5 quick questions and set everything up for you. Nothing is charged during the pilot and there is no auto-charge afterwards. <a href="/demo">Look around the live demo first &rarr;</a></p>
       </form>
     </div>
     <div class="done" id="doneView" role="status">
       <div class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></div>
-      <h2>Application received!</h2>
-      <p id="doneText">Thanks &mdash; I&rsquo;ll reply within a day over WhatsApp or email to set up your free 14-day pilot workspace. No calls needed.</p>
+      <h2>Got it &mdash; talk soon!</h2>
+      <p id="doneText">Thanks! I&rsquo;ll message you within a day on WhatsApp or email with 5 quick questions (services, prices, hours, review link). Once you reply, I&rsquo;ll build your free 14-day workspace for you. No calls needed.</p>
       <a href="/demo">While you wait, look around the live demo &rarr;</a>
     </div>
   </div>
 </div>
 <script>
 (function () {
-  /* ---------- trade picker ---------- */
-  var OTHER = 'Other';
-  var GROUPS = [
-    ['Trades & home services', ['Plumber', 'Electrician', 'Handyman / general repairs', 'Heating engineer', 'Painter & decorator', 'Carpenter / joiner', 'Locksmith', 'Roofer', 'Tiler', 'Plasterer', 'Gardener / landscaper', 'Cleaner', 'Window cleaner', 'Pest control', 'Appliance repair', 'Removals / movers', 'Pool & spa service', 'Solar installer', 'Flooring specialist', 'Bathroom fitter', 'Kitchen fitter', 'Fencing contractor', 'Gutter cleaning', 'Garage door repair', 'Drainage specialist']],
-    ['Coaching, teaching & wellness', ['Tennis coach', 'Padel coach', 'Football coach', 'Golf coach', 'Swimming coach', 'Running coach', 'Personal trainer', 'Yoga / pilates instructor', 'Physiotherapist', 'Massage therapist', 'Dietitian / nutritionist', 'Tutor', 'Music teacher', 'Language teacher', 'Driving instructor', 'Childminder / nanny', 'Dog trainer', 'Dog groomer / dog walker', 'Sports club / academy', 'Martial arts coach']],
-    ['Beauty, food & events', ['Barber', 'Hairdresser', 'Beauty therapist / salon', 'Nail technician', 'Tattoo artist', 'Photographer', 'Videographer', 'Caterer / personal chef', 'Baker / cake maker', 'Florist', 'Event planner', 'Wedding planner', 'DJ / entertainer', 'Personal shopper', 'Pet sitter']],
-    ['Professional & creative', ['Accountant / bookkeeper', 'Tax advisor', 'Solicitor / legal', 'Architect', 'Surveyor', 'Estate agent', 'Letting agent', 'Insurance broker', 'Financial advisor', 'Travel agent', 'Consultant', 'Translator', 'Virtual assistant', 'Graphic designer', 'Web designer / developer', 'Copywriter', 'Social media manager', 'Marketing consultant', 'Recruiter / CV coach']]
-  ];
-  var dd = document.getElementById('tradeDd');
-  var ddBtn = document.getElementById('tradeBtn');
-  var ddText = document.getElementById('tradeBtnText');
-  var ddPanel = document.getElementById('tradePanel');
-  var ddSearch = document.getElementById('tradeSearch');
-  var ddList = document.getElementById('tradeList');
-  var hidden = document.getElementById('f-trade');
-  var customInput = document.getElementById('f-customTrade');
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; }); }
-  function renderList(q) {
-    var query = String(q || '').trim().toLowerCase();
-    var html = '';
-    var total = 0;
-    GROUPS.forEach(function (g) {
-      var items = g[1].filter(function (x) { return !query || x.toLowerCase().indexOf(query) > -1; });
-      if (!items.length) return;
-      total += items.length;
-      html += '<div class="dd-grp">' + esc(g[0]) + '</div>';
-      items.forEach(function (x) {
-        html += '<button class="dd-opt' + (hidden.value === x ? ' on' : '') + '" type="button" role="option" data-val="' + esc(x) + '">' + esc(x) + '</button>';
-      });
-    });
-    var otherHay = 'other type your own trade something else my trade my own custom';
-    var otherMatch = !query || otherHay.indexOf(query) > -1;
-    if (otherMatch) {
-      html += '<div class="dd-grp">Something else</div><button class="dd-opt dd-other' + (hidden.value === OTHER ? ' on' : '') + '" type="button" role="option" data-val="' + OTHER + '">Other &mdash; type your own trade</button>';
-    }
-    if (!html) html = '<div class="dd-empty">No match &mdash; choose <b>Other</b> and type your trade.</div>';
-    ddList.innerHTML = html;
-    Array.prototype.forEach.call(ddList.querySelectorAll('.dd-opt'), function (b) {
-      b.addEventListener('click', function () { pick(b.getAttribute('data-val')); });
-    });
-  }
-  function pick(val) {
-    hidden.value = val;
-    ddText.textContent = val === OTHER ? 'Other - type your own' : val;
-    ddText.classList.toggle('placeholder', val === OTHER);
-    var isOther = val === OTHER;
-    customInput.hidden = !isOther;
-    if (isOther) setTimeout(function () { customInput.focus(); }, 20);
-    closeDd();
-  }
-  function openDd() {
-    dd.classList.add('open');
-    ddPanel.hidden = false;
-    ddBtn.setAttribute('aria-expanded', 'true');
-    ddSearch.value = '';
-    renderList('');
-    setTimeout(function () { ddSearch.focus(); }, 20);
-  }
-  function closeDd() {
-    dd.classList.remove('open');
-    ddPanel.hidden = true;
-    ddBtn.setAttribute('aria-expanded', 'false');
-  }
-  ddBtn.addEventListener('click', function () { if (dd.classList.contains('open')) closeDd(); else openDd(); });
-  ddSearch.addEventListener('input', function () { renderList(ddSearch.value); });
-  ddSearch.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Escape') { closeDd(); ddBtn.focus(); }
-    if (ev.key === 'Enter') { ev.preventDefault(); var first = ddList.querySelector('.dd-opt'); if (first) first.click(); }
-  });
-  document.addEventListener('click', function (ev) { if (!dd.contains(ev.target)) closeDd(); });
-  ddBtn.addEventListener('keydown', function (ev) { if (ev.key === 'ArrowDown' || ev.key === 'Enter' || ev.key === ' ') { if (!dd.classList.contains('open')) { ev.preventDefault(); openDd(); } } else if (ev.key === 'Escape') closeDd(); });
-  renderList('');
-
-  /* ---------- form submit ---------- */
   var form = document.getElementById('applyForm');
   var btn = document.getElementById('applyBtn');
   var errEl = document.getElementById('applyErr');
@@ -245,25 +111,21 @@
     ev.preventDefault();
     errEl.classList.remove('show');
     var val = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; };
-    var tradeRaw = hidden.value;
-    var trade = tradeRaw === OTHER ? val('f-customTrade') : tradeRaw;
-    if (tradeRaw === OTHER && !trade) { showErr('Please type your trade.'); customInput.focus(); return; }
     var payload = {
-      name: val('f-name'), businessName: val('f-business'), trade: trade, area: val('f-area'),
-      email: val('f-email'), phone: val('f-phone'), services: val('f-services'), reviewLink: val('f-review'),
-      hours: val('f-hours'), message: val('f-message'), company: val('f-company')
+      name: val('f-name'), businessName: val('f-business'), contact: val('f-contact'), company: val('f-company')
     };
     if (!payload.name) { showErr('Please enter your name.'); document.getElementById('f-name').focus(); return; }
     if (!payload.businessName) { showErr('Please enter your business name.'); document.getElementById('f-business').focus(); return; }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) { showErr('Please enter a valid email address.'); document.getElementById('f-email').focus(); return; }
-    if (payload.phone.replace(/[^\d]/g, '').length < 5) { showErr('Please enter a phone or WhatsApp number.'); document.getElementById('f-phone').focus(); return; }
+    var looksEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.contact);
+    var looksPhone = payload.contact.replace(/[^\d]/g, '').length >= 5;
+    if (!payload.contact || (!looksEmail && !looksPhone)) { showErr('Please enter a WhatsApp number or email address so I can reply.'); document.getElementById('f-contact').focus(); return; }
     btn.disabled = true; btn.textContent = 'Sending...';
     fetch('/api/pilot-apply', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); })
       .then(function (res) {
         if (!res.ok) {
-          showErr((res.data && res.data.error) || 'Could not send your application - please try again.');
-          btn.disabled = false; btn.textContent = 'Apply for the free pilot';
+          showErr((res.data && res.data.error) || 'Could not send your details - please try again.');
+          btn.disabled = false; btn.textContent = 'Send my details';
           return;
         }
         document.getElementById('formView').style.display = 'none';
@@ -272,7 +134,7 @@
       })
       .catch(function () {
         showErr('Network error - please try again.');
-        btn.disabled = false; btn.textContent = 'Apply for the free pilot';
+        btn.disabled = false; btn.textContent = 'Send my details';
       });
   });
 })();

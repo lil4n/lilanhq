@@ -2920,7 +2920,12 @@ test('Round 12: pilot application form, business logo on documents/public info, 
     const applyPage = await fetch(base + '/apply');
     assert.equal(applyPage.status, 200);
     const applyHtml = await applyPage.text();
-    assert.ok(applyHtml.includes('Apply for the free pilot') && applyHtml.includes('/api/pilot-apply'));
+    assert.ok(applyHtml.includes('Send my details') && applyHtml.includes('/api/pilot-apply'));
+    // Round 14: the page is the 3-field short form only (name, business name, WhatsApp/email) - no long questionnaire.
+    assert.ok(applyHtml.includes('id="f-name"') && applyHtml.includes('id="f-business"') && applyHtml.includes('id="f-contact"'));
+    for (const removed of ['f-email', 'f-phone', 'f-services', 'f-review', 'f-hours', 'f-message', 'f-trade', 'tradeSearch', 'f-customTrade']) {
+      assert.ok(!applyHtml.includes(removed), '/apply no longer asks for ' + removed);
+    }
     const pilotHtml = await (await fetch(base + '/pilot')).text();
     assert.ok(pilotHtml.includes('href="/apply"'));
     const landingHtml = await (await fetch(base + '/')).text();
@@ -2978,20 +2983,38 @@ test('Round 12: pilot application form, business logo on documents/public info, 
   });
 });
 
-test('Round 13: pilot application supports typed custom trade and a bigger searchable trade list on /apply', async () => {
+test('Round 14: /apply is a 3-field short form (name, business, WhatsApp or email) - the rest is asked personally afterwards', async () => {
   await withServer(async (base) => {
     const page = await (await fetch(base + '/apply')).text();
-    for (const t of ['Tennis coach', 'Padel coach', 'Plumber', 'Locksmith', 'Gardener / landscaper', 'Dog trainer', 'Accountant / bookkeeper', 'Drainage specialist', 'Other &mdash; type your own trade']) {
-      assert.ok(page.includes(t), 'apply page lists ' + t);
-    }
-    assert.ok(page.includes('tradeSearch') && page.includes('f-customTrade'), 'custom searchable trade dropdown present');
-    const r = await sendJson(base, '/api/pilot-apply', 'POST', { name: 'Padel Pro', businessName: 'Padel Pro Coaching', trade: 'Other', customTrade: 'Padel coach', email: 'padel@example.com', phone: '+34600111222' });
-    assert.equal(r.res.status, 201);
+    assert.ok(page.includes('What&#39;s') || page.includes('WhatsApp or email'), 'contact label present');
+    assert.ok(page.includes('f-contact') && page.includes('f-name') && page.includes('f-business'), '3 fields present');
+    assert.ok(page.includes('5 quick questions'), 'page explains the operator will ask the questions');
+    assert.ok(!page.includes('tradeDd') && !page.includes('textarea'), 'no trade dropdown / textareas left');
+    // Short form payload with an email
+    const r1 = await sendJson(base, '/api/pilot-apply', 'POST', { name: 'Padel Pro', businessName: 'Padel Pro Coaching', contact: 'padel@example.com' });
+    assert.equal(r1.res.status, 201);
     const st = await (await fetch(base + '/api/state')).json();
-    const lead = st.leads.find((l) => l.source === 'Pilot application');
-    assert.ok(lead);
-    assert.match(lead.message, /Trade: Padel coach/);
-    const r2 = await sendJson(base, '/api/pilot-apply', 'POST', { name: 'Dog Person', businessName: 'Happy Paws', trade: 'Dog walker', email: 'dog@example.com', phone: '+34600333444' });
+    const lead = st.leads.find((l) => l.name === 'Padel Pro Coaching');
+    assert.ok(lead, 'short application creates a lead');
+    assert.equal(lead.contact, 'padel@example.com');
+    assert.match(lead.message, /Padel Pro \(Padel Pro Coaching\)/);
+    assert.match(lead.message, /Email: padel@example\.com/);
+    // Short form payload with a WhatsApp number
+    const r2 = await sendJson(base, '/api/pilot-apply', 'POST', { name: 'Dog Person', businessName: 'Happy Paws', contact: '+34 600 333 444' });
     assert.equal(r2.res.status, 201);
+    const st2 = await (await fetch(base + '/api/state')).json();
+    const lead2 = st2.leads.find((l) => l.name === 'Happy Paws');
+    assert.ok(lead2);
+    assert.equal(lead2.contact, '+34 600 333 444');
+    assert.match(lead2.message, /Phone \/ WhatsApp: \+34 600 333 444/);
+    // Validation: missing or unusable contact is rejected
+    assert.equal((await sendJson(base, '/api/pilot-apply', 'POST', { name: 'A', businessName: 'X' })).res.status, 400);
+    assert.equal((await sendJson(base, '/api/pilot-apply', 'POST', { name: 'A', businessName: 'X', contact: 'not a contact' })).res.status, 400);
+    // Legacy fuller payload (email + phone + trade + services...) still works for old clients
+    const legacy = await sendJson(base, '/api/pilot-apply', 'POST', { name: 'Padel Pro', businessName: 'Padel Pro Coaching', trade: 'Other', customTrade: 'Padel coach', email: 'padel@example.com', phone: '+34600111222' });
+    assert.equal(legacy.res.status, 201);
+    const st3 = await (await fetch(base + '/api/state')).json();
+    const legacyLead = st3.leads.find((l) => l.message && l.message.includes('Trade: Padel coach'));
+    assert.ok(legacyLead, 'legacy payload still creates a lead with trade');
   });
 });

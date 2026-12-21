@@ -99,7 +99,7 @@ I built **LilanHQ** for coaches: replies to Google reviews and emails, a booking
 
 ## Follow-up (send once, 2–3 days later)
 
-Hi [Business name] — just checking you saw my message about the free LilanHQ pilot. No worries if it's not for you. If it helps, here's the 50-second demo: https://lilanhq.onrender.com/demo — if you'd like it set up for your business, here's the 1-minute form: https://lilanhq.onrender.com/apply
+Hi [Business name] — just checking you saw my message about the free LilanHQ pilot. No worries if it's not for you. If it helps, here's the 50-second demo: https://lilanhq.onrender.com/demo — if you'd like it set up for your business, just leave your name, business and WhatsApp/email here (3 boxes, 30 seconds): https://lilanhq.onrender.com/apply — I'll message you 5 quick questions and build it for you.
 
 ## Common replies (short answers)
 

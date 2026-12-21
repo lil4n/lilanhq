@@ -2463,16 +2463,32 @@ function createApp(opts) {
       const body = await readBody(req);
       if (typeof body.company === 'string' && body.company.trim()) return json(res, 200, { ok: true });
       if (tooManyHits(intakeHits, 'pilot:' + clientKey(req), 5, 10 * 60 * 1000)) return json(res, 429, { error: 'Too many applications from this connection. Please try again in a few minutes.' });
-      const lim = { name: 80, businessName: 80, trade: 80, customTrade: 80, email: 120, phone: 40, area: 80, services: 1200, reviewLink: 300, hours: 200, message: 600 };
+      const lim = { name: 80, businessName: 80, contact: 140, trade: 80, customTrade: 80, email: 120, phone: 40, area: 80, services: 1200, reviewLink: 300, hours: 200, message: 600 };
       for (const k of Object.keys(lim)) if (tooLong(body[k], lim[k])) return json(res, 400, { error: 'One of the fields is too long (max ' + lim[k] + ' characters).' });
       const name = cleanStr(body.name, 80);
       const businessName = cleanStr(body.businessName, 80);
+      // Short form (3 fields): one contact field that is either a WhatsApp/phone number or an email.
+      // Older clients / full forms may still send email + phone + services etc. separately - keep accepting those.
+      const rawContact = cleanStr(body.contact, 140);
       const email = cleanStr(body.email, 120).toLowerCase();
       const phone = cleanStr(body.phone, 40);
       if (name.length < 1) return json(res, 400, { error: 'Please enter your name.' });
       if (businessName.length < 1) return json(res, 400, { error: 'Please enter your business name.' });
-      if (!EMAIL_RE.test(email)) return json(res, 400, { error: 'Please enter a valid email address.' });
-      if (phone.length < 5) return json(res, 400, { error: 'Please enter a phone or WhatsApp number.' });
+      let leadContact = '';
+      let contactLabel = '';
+      if (rawContact) {
+        const contactIsEmail = EMAIL_RE.test(rawContact);
+        const contactIsPhone = rawContact.replace(/[^\d]/g, '').length >= 5;
+        if (!contactIsEmail && !contactIsPhone) return json(res, 400, { error: 'Please enter a WhatsApp number or email address so I can reply.' });
+        leadContact = contactIsEmail ? rawContact.toLowerCase() : rawContact;
+        contactLabel = contactIsEmail ? 'Email' : 'Phone / WhatsApp';
+      } else if (body.contact !== undefined || (!email && !phone)) {
+        return json(res, 400, { error: 'Please enter a WhatsApp number or email address so I can reply.' });
+      } else {
+        if (!EMAIL_RE.test(email)) return json(res, 400, { error: 'Please enter a valid email address.' });
+        if (phone.length < 5) return json(res, 400, { error: 'Please enter a phone or WhatsApp number.' });
+        leadContact = email;
+      }
       let trade = cleanStr(body.trade, 80);
       const customTrade = cleanStr(body.customTrade, 80);
       if ((!trade || trade.toLowerCase() === 'other') && customTrade) trade = customTrade;
@@ -2483,16 +2499,16 @@ function createApp(opts) {
       const message = cleanStr(body.message, 600);
       const lines = [
         'Pilot application from ' + name + ' (' + businessName + ')',
+        rawContact ? (contactLabel + ': ' + leadContact) : 'Email: ' + email,
+        !rawContact && phone ? 'Phone / WhatsApp: ' + phone : '',
         trade ? 'Trade: ' + trade : '',
         area ? 'Area: ' + area : '',
-        'Email: ' + email,
-        'Phone / WhatsApp: ' + phone,
         services ? 'Services & prices:\n' + services : '',
         reviewLink ? 'Review link: ' + reviewLink : '',
         hours ? 'Booking hours: ' + hours : '',
         message ? 'Notes: ' + message : ''
       ].filter(Boolean);
-      const lead = await addLeadRecord({ name: businessName, contact: email, source: 'Pilot application', message: lines.join('\n') });
+      const lead = await addLeadRecord({ name: businessName, contact: leadContact, source: 'Pilot application', message: lines.join('\n') });
       return json(res, 201, { ok: true, leadId: lead.id });
     }
     if (method === 'POST' && route === 'intake') {

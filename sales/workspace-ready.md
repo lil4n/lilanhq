@@ -1,6 +1,6 @@
 # LilanHQ — “Your workspace is ready” handover pack
 
-Use this when a pilot client says yes. You configure everything; the client only clicks **Connect Gmail → Allow** (and optionally Calendar).
+Use this when a pilot client says yes. You configure everything yourself (from their answers to the 5 questions); the client only has to connect accounts only they can authorise: **Connect Gmail → Allow**, optionally **Google Calendar**, and if they want them - **Instagram / Facebook Messenger** (Meta app + webhook) and **WhatsApp / Twilio SMS**. None of those are required for the workspace to work; the enquiry form and booking page cover messages without any connection.
 
 ## 1. Your setup checklist (operator)
 

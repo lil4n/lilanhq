@@ -749,7 +749,7 @@
   </nav>
   <div class="side-bottom">
     <div class="side-tools">
-      <span class="side-tag" id="sideAccountTag">Local demo</span>
+      <span class="side-tag" id="sideAccountTag">Demo session</span>
       <button class="icon-btn" type="button" id="signOutBtn" title="Sign out" aria-label="Sign out" style="display:none">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>
       </button>
@@ -3899,7 +3899,7 @@
     var emailEl = $('#accountEmail'); if (emailEl) emailEl.textContent = a.hasAccount ? ((me.name ? me.name + ' - ' : '') + (me.email || a.email || 'your account') + (me.role ? ' (' + me.role + ')' : '')) : '';
     if (noLogin) noLogin.hidden = !!a.hasAccount;
     if (box) box.hidden = !a.hasAccount;
-    var tag = $('#sideAccountTag'); if (tag) tag.textContent = a.hasAccount ? ((me.name || me.email || 'Signed in') + (me.role && me.role !== 'owner' ? ' - ' + me.role : '')) : 'Local demo';
+    var tag = $('#sideAccountTag'); if (tag) tag.textContent = a.hasAccount ? ((me.name || me.email || 'Signed in') + (me.role && me.role !== 'owner' ? ' - ' + me.role : '')) : 'Demo session';
     var so = $('#signOutBtn'); if (so) so.style.display = a.hasAccount ? '' : 'none';
     var isOwner = !a.hasAccount || me.role === 'owner';
     var isStaff = a.hasAccount && me.role === 'staff';

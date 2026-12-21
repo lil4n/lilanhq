@@ -260,6 +260,42 @@ function normalizeState(parsed) {
   return parsed;
 }
 
+const FULL_ID_RE = /^[a-z]+_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const ID_PREFIX = { reviews: 'r', emails: 'e', leads: 'l', quotes: 'q', documents: 'd', activity: 'a', notifications: 'n' };
+
+/* Older stores (and imported workspaces) may hold short 8-hex ids from before public links used full UUIDs.
+ * Upgrade every record id and keep activity/notification references pointing at the renamed items. */
+function migrateLegacyIds(st) {
+  if (!st || typeof st !== 'object') return false;
+  let changed = false;
+  const maps = {};
+  for (const name of Object.keys(ID_PREFIX)) {
+    const list = Array.isArray(st[name]) ? st[name] : [];
+    const map = new Map();
+    for (const item of list) {
+      if (!item || typeof item !== 'object') continue;
+      const id = String(item.id || '');
+      if (FULL_ID_RE.test(id)) continue;
+      const nextId = newId(ID_PREFIX[name]);
+      if (id) map.set(id, nextId);
+      item.id = nextId;
+      changed = true;
+    }
+    maps[name] = map;
+  }
+  for (const name of ['activity', 'notifications']) {
+    for (const item of (Array.isArray(st[name]) ? st[name] : [])) {
+      if (!item || typeof item !== 'object' || !item.itemId) continue;
+      const map = maps[String(item.module || '')];
+      if (map && map.has(String(item.itemId))) { item.itemId = map.get(String(item.itemId)); changed = true; continue; }
+      for (const m of Object.keys(maps)) {
+        if (maps[m].has(String(item.itemId))) { item.itemId = maps[m].get(String(item.itemId)); changed = true; break; }
+      }
+    }
+  }
+  return changed;
+}
+
 function createStore(dataDir) {
   fs.mkdirSync(dataDir, { recursive: true });
   const file = path.join(dataDir, 'store.json');
@@ -285,6 +321,8 @@ function createStore(dataDir) {
     state = readDisk();
     if (!state) {
       state = seedState();
+      save();
+    } else if (migrateLegacyIds(state)) {
       save();
     }
   }
@@ -574,6 +612,7 @@ function createStore(dataDir) {
     state.documents = Array.isArray(data.documents) ? data.documents : [];
     state.activity = Array.isArray(data.activity) ? data.activity.slice(0, 200) : [];
     state.notifications = Array.isArray(data.notifications) ? data.notifications.slice(0, 100) : [];
+    migrateLegacyIds(state);
     state.quoteSeq = deriveQuoteSeq(state.quotes);
     save();
     return state;

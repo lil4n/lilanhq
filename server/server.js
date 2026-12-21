@@ -1762,8 +1762,8 @@ function createApp(opts) {
     if (!isDemoCtx && !authState.email && setupTokenRequired(req) && !isPublicRoute) return json(res, 401, { error: 'Complete first-run setup first.', setupRequired: true });
     if (authState.email && !isPublicRoute && !me.authed) return json(res, 401, { error: 'Please sign in.' });
     if (authState.email && me.authed) {
-      const ownerOnly = route === 'staff' || route.indexOf('staff/') === 0 || route === 'backup' || route.indexOf('backup/') === 0 || route === 'workspace/clear';
-      const adminOnly = ownerOnly || (method === 'PUT' && route === 'settings') || (route === 'catalogue' && method !== 'GET') || (method === 'POST' && route === 'settings/preset') || route === 'workspace/import' || route.indexOf('gmail/') === 0 || route.indexOf('connect/') === 0 || route.indexOf('sms/') === 0 || route.indexOf('whatsapp/') === 0 || route.indexOf('webhook/') === 0 || route === 'gcal/sync' || route === 'gcal/disconnect' || route === 'gbp/sync' || route === 'gbp/disconnect' || route === 'push/subscribe' || route === 'push/unsubscribe' || route === 'push/test';
+      const ownerOnly = resource === 'staff' || resource === 'backup' || route === 'workspace/clear';
+      const adminOnly = ownerOnly || (method === 'PUT' && route === 'settings') || (resource === 'catalogue' && method !== 'GET') || (method === 'POST' && route === 'settings/preset') || route === 'workspace/import' || resource === 'gmail' || resource === 'connect' || resource === 'sms' || resource === 'whatsapp' || resource === 'webhook' || route === 'gcal/sync' || route === 'gcal/disconnect' || route === 'gbp/sync' || route === 'gbp/disconnect' || route === 'push/subscribe' || route === 'push/unsubscribe' || route === 'push/test';
       if (ownerOnly && me.role !== 'owner') return json(res, 403, { error: 'Only the owner can do that.' });
       if (adminOnly && me.role === 'staff') return json(res, 403, { error: 'Your role cannot change settings or integrations.' });
     }

@@ -1630,6 +1630,8 @@ test('Staff & roles: owner adds staff/manager, permissions enforced, deactivate 
     assert.equal((await sendJson(base, '/api/backup/now', 'POST', {}, { cookie: staffCookie })).res.status, 403);
     assert.equal((await sendJson(base, '/api/catalogue', 'POST', { name: 'Hacked service', price: 1 }, { cookie: staffCookie })).res.status, 403);
     assert.equal((await sendJson(base, '/api/catalogue', 'PUT', { items: [{ name: 'Hacked', price: 1 }] }, { cookie: staffCookie })).res.status, 403);
+    const staffState = await (await fetch(base + '/api/state', { headers: { cookie: staffCookie } })).json();
+    assert.equal((await sendJson(base, '/api/catalogue/' + staffState.catalogue[0].id, 'DELETE', {}, { cookie: staffCookie })).res.status, 403);
     assert.equal((await sendJson(base, '/api/workspace/clear', 'POST', {}, { cookie: staffCookie })).res.status, 403);
     assert.equal((await sendJson(base, '/api/push/subscribe', 'POST', { subscription: { endpoint: 'https://example.com/push', keys: { p256dh: 'abc', auth: 'def' } } }, { cookie: staffCookie })).res.status, 403);
     const mgrLogin = await sendJson(base, '/api/auth/login', 'POST', { email: 'mia@example.com', password: 'managerpass1' });
@@ -2576,4 +2578,43 @@ test('Security: preset prototype keys rejected, public ids are full UUIDs, cross
     const cross = await sendJson(base, '/api/notifications/read', 'POST', {}, { 'sec-fetch-site': 'cross-site' });
     assert.equal(cross.res.status, 403);
   });
+});
+
+test('Legacy short ids are migrated to full UUIDs on boot and references in activity/notifications follow', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lhq-migrate-'));
+  const now = Date.now();
+  const legacy = {
+    schema: 1,
+    settings: { businessName: 'Legacy Co', onboardingDone: true },
+    catalogue: [{ id: 'c1', name: 'Call-out', price: 50 }],
+    reviews: [{ id: 'r_1a2b3c4d', author: 'Old Reviewer', rating: 5, text: 'Great work, thank you very much.', status: 'pending', draft: 'Thanks!', createdAt: now }],
+    emails: [{ id: 'e_1a2b3c4d', fromName: 'A', fromEmail: 'a@example.com', subject: 'Hi', body: 'Hello there, can you help?', status: 'pending', draft: 'Sure', createdAt: now }],
+    leads: [{ id: 'l_1a2b3c4d', name: 'Old Lead', contact: 'a@example.com', source: 'Website form', message: 'Need a plumber', status: 'new', draft: 'Hi', createdAt: now }],
+    quotes: [{ id: 'q_1a2b3c4d', ref: 'Q-2026-0001', customerName: 'Old Quote', customerEmail: 'q@example.com', notes: '', items: [{ name: 'Call-out', price: 50, qty: 1, lineTotal: 50 }], total: 50, status: 'sent', createdAt: now, validUntil: now + 86400000 }],
+    documents: [{ id: 'd_1a2b3c4d', title: 'Doc', createdAt: now }],
+    activity: [{ id: 'a_1a2b3c4d', at: now, module: 'quotes', type: 'quote_sent', itemId: 'q_1a2b3c4d' }],
+    notifications: [{ id: 'n_1a2b3c4d', at: now, module: 'leads', type: 'new_lead', itemId: 'l_1a2b3c4d', read: false }]
+  };
+  fs.writeFileSync(path.join(dataDir, 'store.json'), JSON.stringify(legacy));
+  const { server } = createApp({ dataDir });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const uuidRe = /^[a-z]+_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  try {
+    const st = await (await fetch(base + '/api/state')).json();
+    for (const col of ['reviews', 'emails', 'leads', 'quotes', 'documents']) {
+      for (const it of st[col]) assert.match(it.id, uuidRe, col + ' id migrated');
+    }
+    assert.notEqual(st.quotes[0].id, 'q_1a2b3c4d');
+    const act = st.activity.find((a) => a.module === 'quotes' && a.type === 'quote_sent');
+    assert.equal(act.itemId, st.quotes[0].id, 'activity reference follows the renamed quote');
+    const notif = st.notifications.find((n) => n.module === 'leads' && n.type === 'new_lead');
+    assert.equal(notif.itemId, st.leads[0].id, 'notification reference follows the renamed lead');
+    const page = await fetch(base + '/quote/' + st.quotes[0].id);
+    assert.equal(page.status, 200, 'public quote page works with the migrated UUID');
+    assert.equal((await fetch(base + '/quote/q_1a2b3c4d')).status, 404, 'old short id no longer resolves');
+  } finally {
+    await new Promise((r) => server.close(r));
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
 });

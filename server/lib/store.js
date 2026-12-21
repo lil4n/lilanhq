@@ -32,6 +32,8 @@ const DEFAULT_SETTINGS = {
   instagram: '',
   facebookPage: '',
   reviewLink: '',
+  paymentLink: '',
+  depositPercent: 0,
   onboardingDone: true,
   linksShared: false,
   aiKey: '',
@@ -200,6 +202,7 @@ function seedState(now) {
     quoteSeq: { [String(yr)]: 2 },
     invoices: [],
     invoiceSeq: {},
+    reminders: [],
     documents,
     catalogue: DEFAULT_CATALOGUE.map((c) => ({ ...c })),
     activity: [],
@@ -254,6 +257,7 @@ function normalizeState(parsed) {
   parsed.quotes = Array.isArray(parsed.quotes) ? parsed.quotes : [];
   parsed.invoices = Array.isArray(parsed.invoices) ? parsed.invoices : [];
   if (!parsed.invoiceSeq || typeof parsed.invoiceSeq !== 'object') parsed.invoiceSeq = deriveInvoiceSeq(parsed.invoices);
+  parsed.reminders = Array.isArray(parsed.reminders) ? parsed.reminders : [];
   parsed.documents = Array.isArray(parsed.documents) ? parsed.documents : [];
   if (!Array.isArray(parsed.catalogue) || !parsed.catalogue.length) parsed.catalogue = DEFAULT_CATALOGUE.map((c) => ({ ...c }));
   if (!parsed.quoteSeq || typeof parsed.quoteSeq !== 'object') parsed.quoteSeq = deriveQuoteSeq(parsed.quotes);
@@ -274,7 +278,7 @@ function normalizeState(parsed) {
 }
 
 const FULL_ID_RE = /^[a-z]+_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const ID_PREFIX = { reviews: 'r', emails: 'e', leads: 'l', quotes: 'q', invoices: 'i', documents: 'd', activity: 'a', notifications: 'n' };
+const ID_PREFIX = { reviews: 'r', emails: 'e', leads: 'l', quotes: 'q', invoices: 'i', reminders: 'm', documents: 'd', activity: 'a', notifications: 'n' };
 
 /* Older stores (and imported workspaces) may hold short 8-hex ids from before public links used full UUIDs.
  * Upgrade every record id and keep activity/notification references pointing at the renamed items. */
@@ -355,6 +359,7 @@ function createStore(dataDir) {
       bookingSlotMinutes: Number(s.bookingSlotMinutes) || 60, bookingLeadHours: s.bookingLeadHours == null ? 2 : Number(s.bookingLeadHours),
       bookingDays: s.bookingDays || '1,2,3,4,5',
       instagram: s.instagram || '', facebookPage: s.facebookPage || '', reviewLink: s.reviewLink || '',
+      paymentLink: s.paymentLink || '', depositPercent: Number(s.depositPercent) || 0,
       onboardingDone: s.onboardingDone !== false,
       linksShared: s.linksShared === true
     };
@@ -405,8 +410,8 @@ function createStore(dataDir) {
 
   function updateSettings(patch) {
     const s = state.settings;
-    const strKeys = ['businessName', 'phone', 'tone', 'signature', 'rules', 'model', 'aiKey', 'aiProvider', 'aiBaseUrl', 'businessEmail', 'address', 'currency', 'accent', 'bookingStart', 'bookingEnd', 'bookingDays', 'instagram', 'facebookPage', 'reviewLink'];
-    const numKeys = ['quoteValidDays', 'followUpDays', 'bookingSlotMinutes', 'bookingLeadHours'];
+    const strKeys = ['businessName', 'phone', 'tone', 'signature', 'rules', 'model', 'aiKey', 'aiProvider', 'aiBaseUrl', 'businessEmail', 'address', 'currency', 'accent', 'bookingStart', 'bookingEnd', 'bookingDays', 'instagram', 'facebookPage', 'reviewLink', 'paymentLink'];
+    const numKeys = ['quoteValidDays', 'followUpDays', 'bookingSlotMinutes', 'bookingLeadHours', 'depositPercent'];
     for (const k of strKeys) {
       if (Object.prototype.hasOwnProperty.call(patch, k) && typeof patch[k] === 'string') s[k] = patch[k].trim();
     }
@@ -610,6 +615,7 @@ function createStore(dataDir) {
         });
       }
       state.invoiceSeq = deriveInvoiceSeq(state.invoices);
+      state.reminders = [];
       // Sample extracted document.
       state.documents = (Array.isArray(s.documents) ? s.documents : []).map((d, i) => ({
         id: newId('d'), title: 'Invoice ' + d.ref + ' - ' + d.vendor, rawText: d.rawText || '',
@@ -638,7 +644,7 @@ function createStore(dataDir) {
 
   function importWorkspace(data) {
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw Object.assign(new Error('That file is not a LilanHQ workspace export.'), { status: 400 });
-    const collections = ['reviews', 'emails', 'leads', 'quotes', 'invoices', 'documents', 'activity', 'notifications'];
+    const collections = ['reviews', 'emails', 'leads', 'quotes', 'invoices', 'reminders', 'documents', 'activity', 'notifications'];
     for (const k of collections) {
       if (data[k] !== undefined && !Array.isArray(data[k])) throw Object.assign(new Error('Invalid workspace file (' + k + ' must be a list).'), { status: 400 });
       if (Array.isArray(data[k]) && data[k].length > 5000) throw Object.assign(new Error('Workspace file is too large.'), { status: 413 });
@@ -657,6 +663,7 @@ function createStore(dataDir) {
     state.leads = Array.isArray(data.leads) ? data.leads : [];
     state.quotes = Array.isArray(data.quotes) ? data.quotes : [];
     state.invoices = Array.isArray(data.invoices) ? data.invoices : [];
+    state.reminders = Array.isArray(data.reminders) ? data.reminders : [];
     state.documents = Array.isArray(data.documents) ? data.documents : [];
     state.activity = Array.isArray(data.activity) ? data.activity.slice(0, 200) : [];
     state.notifications = Array.isArray(data.notifications) ? data.notifications.slice(0, 100) : [];
@@ -700,6 +707,7 @@ function createStore(dataDir) {
     state.leads = [];
     state.quotes = [];
     state.invoices = [];
+    state.reminders = [];
     state.documents = [];
     state.activity = [];
     state.notifications = [];

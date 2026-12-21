@@ -32,6 +32,8 @@ function invoiceDocumentHtml(invoice, settings) {
   const footerLine = paid
     ? 'Paid' + (invoice.paidAt ? ' on ' + fmtDate(invoice.paidAt) : '') + ' &mdash; thank you.'
     : (overdue ? 'This invoice was due on ' + fmtDate(invoice.dueAt) + '.' : 'Payment due by ' + fmtDate(invoice.dueAt) + '.');
+  const payLink = String((settings && settings.paymentLink) || '').trim();
+  const payBlock = (!paid && payLink) ? '  <div class="valid">Pay online: <a href="' + esc(payLink) + '" target="_blank" rel="noopener">' + esc(payLink) + '</a></div>\n' : '';
   return '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>Invoice ' + esc(invoice.ref) + ' \u2014 ' + biz + '</title>\n<style>\n' +
     '*{box-sizing:border-box}body{margin:0;background:#f4f3ef;color:#0b1322;font-family:"Inter","Segoe UI",ui-sans-serif,system-ui,Arial,sans-serif;-webkit-font-smoothing:antialiased}\n' +
     '.toolbar{max-width:820px;margin:22px auto 0;padding:0 20px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}\n' +
@@ -67,6 +69,7 @@ function invoiceDocumentHtml(invoice, settings) {
     '  <div class="total-row"><div class="total-box"><span>Total due</span><b>' + formatMoney(invoice.total, invoice.currency) + '</b></div></div>\n' +
     notesBlock + '\n' +
     '  <div class="valid">' + footerLine + '</div>\n' +
+    payBlock +
     (sig ? '  <div class="sign">' + sig + '</div>\n' : '') +
     '</div>\n</body>\n</html>\n';
 }
@@ -76,6 +79,7 @@ function invoiceEmailText(invoice, settings) {
   const biz = s.businessName || 'us';
   const sig = s.signature || biz;
   const lines = (invoice.items || []).map((it) => '- ' + it.name + ' x' + it.qty + '  ' + formatMoney(it.lineTotal, invoice.currency)).join('\n');
+  const payLink = String((s && s.paymentLink) || '').trim();
   return [
     'Hi ' + firstNameOf(invoice.customerName) + ',',
     '',
@@ -85,6 +89,7 @@ function invoiceEmailText(invoice, settings) {
     '',
     'Total due: ' + formatMoney(invoice.total, invoice.currency),
     'Due by: ' + fmtDate(invoice.dueAt),
+    (payLink ? 'Pay online: ' + payLink : ''),
     (invoice.notes ? '\nNotes: ' + invoice.notes : ''),
     '',
     'Thanks,',

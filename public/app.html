@@ -732,6 +732,10 @@
       <span class="lbl-txt">Leads</span>
       <span class="side-count" id="badge-leads" style="display:none">0</span>
     </button>
+    <button class="side-item" type="button" data-tab="customers" aria-label="Customers" title="Customers">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span class="lbl-txt">Customers</span>
+    </button>
     <button class="side-item" type="button" data-tab="quotes" aria-label="Quotes" title="Quotes">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
       <span class="lbl-txt">Quotes</span>
@@ -858,6 +862,21 @@
       <p class="how-line">How leads work: enquiries arrive on their own from your website enquiry form or Gmail &mdash; or add one manually &rarr; instant draft + <b>hot / warm / cold</b> label + ping &rarr; approve the reply &rarr; send it yourself or via Gmail &rarr; follow up if they go quiet.</p>
       <div class="stats" id="leadsStats"></div>
       <div id="leadsBody"></div>
+    </section>
+
+    <!-- CUSTOMERS -->
+    <section class="panel" id="panel-customers" hidden>
+      <div class="app-header">
+        <div>
+          <div class="eyebrow-sm">Workspace &middot; Customers</div>
+          <h1>Customers</h1>
+          <p>Every lead, quote, invoice and reminder grouped by customer &mdash; search by name, phone or email and win them back.</p>
+        </div>
+        <div class="header-actions">
+          <input class="input" id="custSearch" type="search" placeholder="Search name, phone or email" aria-label="Search customers" style="min-width:220px">
+        </div>
+      </div>
+      <div id="customersBody"></div>
     </section>
 
     <!-- QUOTES -->
@@ -1047,6 +1066,16 @@
                 <div class="field">
                   <label class="lbl" for="set-reviewLink">Google review link (for review requests)</label>
                   <input class="input" id="set-reviewLink" type="url" maxlength="300" placeholder="https://g.page/r/.../review">
+                </div>
+                <div class="row-2">
+                  <div class="field">
+                    <label class="lbl" for="set-paymentLink">Payment link (Stripe, Revolut, SumUp...)</label>
+                    <input class="input" id="set-paymentLink" type="url" maxlength="300" placeholder="https://buy.stripe.com/...">
+                  </div>
+                  <div class="field">
+                    <label class="lbl" for="set-depositPercent">Deposit to book a quote (%)</label>
+                    <input class="input" id="set-depositPercent" type="number" min="0" max="100" step="5" placeholder="0 = no deposit">
+                  </div>
                 </div>
                 <div class="row-2">
                   <div class="field">
@@ -1785,6 +1814,7 @@
         <label class="lbl" for="missedName">Name (optional)</label>
         <input class="input" id="missedName" type="text" maxlength="60" placeholder="Leave blank if you don&rsquo;t know">
       </div>
+      <label class="chk-row" id="missedAutoRow" for="missedAutoSms" hidden><input type="checkbox" id="missedAutoSms" checked> <span>Also send this text-back now via Twilio (uses your Twilio number).</span></label>
       <div class="modal-actions">
         <button class="btn btn-ghost btn-sm" type="button" id="missedCancel">Cancel</button>
         <span class="spacer"></span>
@@ -1837,8 +1867,8 @@
     try { localStorage.setItem('rr-accent', a); } catch (e) {}
   }
 
-  var TABS = ['today', 'reviews', 'emails', 'leads', 'quotes', 'invoices', 'calendar', 'documents', 'history', 'settings', 'admin'];
-  var state = { settings: null, reviews: [], emails: [], leads: [], quotes: [], invoices: [], documents: [], catalogue: [], activity: [], notifications: [], stats: null };
+  var TABS = ['today', 'reviews', 'emails', 'leads', 'customers', 'quotes', 'invoices', 'calendar', 'documents', 'history', 'settings', 'admin'];
+  var state = { settings: null, reviews: [], emails: [], leads: [], quotes: [], invoices: [], reminders: [], documents: [], catalogue: [], activity: [], notifications: [], stats: null };
   var tab = 'today';
   var selected = { reviews: null, emails: null, leads: null, quotes: null, invoices: null };
   var historyFilter = 'all';
@@ -2113,6 +2143,11 @@
         chase.push({ module: 'leads', id: l.id, avatar: initials(l.name), title: 'Chase ' + l.name + ' for a review', meta: 'Review request sent ' + timeAgo(l.reviewRequestedAt), go: 'Chase' });
       }
     });
+    (state.reminders || []).forEach(function (r) {
+      if (!r.doneAt && r.dueAt && now >= r.dueAt) {
+        chase.push({ module: 'customers', id: r.id, avatar: initials(r.customerName), title: 'Service reminder: ' + r.customerName, meta: (r.note || 'Service due') + ' \u00b7 due ' + fmtDate(r.dueAt), go: 'Chase' });
+      }
+    });
     var finish = state.quotes.filter(function (q) { return q.status === 'draft'; }).map(function (q) {
       return { module: 'quotes', id: q.id, avatar: initials(q.customerName), title: q.customerName, meta: q.ref + ' \u00b7 ' + money(q.total, q.currency) + ' \u00b7 ' + q.items.length + (q.items.length === 1 ? ' service' : ' services'), go: 'Finish' };
     });
@@ -2157,8 +2192,8 @@
       { done: ((st.reviews.posted || 0) + (st.emails.sent || 0) + (st.leads.contacted || 0)) > 0, label: 'Approve your first reply' },
       { done: state.quotes.some(function (q) { return q.status === 'accepted' || q.status === 'sent'; }), label: 'Send or accept a quote' }
     ];
-    var chaseMod = d.chase.some(function (x) { return x.module === 'leads'; }) ? 'leads' : 'quotes';
-    var chaseLabel = chaseMod === 'leads' ? 'Leads' : 'Quotes';
+    var chaseMod = d.chase.some(function (x) { return x.module === 'leads'; }) ? 'leads' : (d.chase.some(function (x) { return x.module === 'quotes'; }) ? 'quotes' : (d.chase.some(function (x) { return x.module === 'customers'; }) ? 'customers' : 'leads'));
+    var chaseLabel = chaseMod === 'leads' ? 'Leads' : (chaseMod === 'quotes' ? 'Quotes' : 'Customers');
     body.innerHTML = '<div class="today-top">' +
       '<div class="today-card today-reply"><div class="today-head"><span class="today-num">1</span><h3>Reply now</h3><span class="today-count">' + d.reply.length + '</span></div>' +
       '<p class="today-sub">New reviews, emails and leads waiting for a draft to be approved.</p>' +
@@ -2182,6 +2217,7 @@
         else if (mod === 'emails') { selected.emails = id; emailFilter = 'all'; }
         else if (mod === 'leads') { selected.leads = id; leadStage = 'all'; }
         else if (mod === 'quotes') selected.quotes = id;
+        else if (mod === 'customers') { window.__custSelected = null; }
         setTab(mod);
         renderAll();
       });
@@ -2833,6 +2869,7 @@
         '<div class="actions">' +
           '<button class="btn btn-solid" id="leadSendBtn" type="button">' + sendLabel + '</button>' +
           '<button class="btn btn-ghost" id="leadRegenBtn" type="button">Regenerate draft</button>' +
+          (leadPhone && state.sms && state.sms.canText ? '<button class="btn btn-solid" id="leadTwilioBtn" type="button">Send text via Twilio</button>' : '') +
           '<button class="btn btn-ghost" id="leadCopyBtn" type="button">Copy draft</button>' +
           (leadPhone ? '<a class="btn btn-ghost" id="leadSmsBtn" href="#" hidden>Open in Messages</a><a class="btn btn-ghost" id="leadWaBtn" href="#" target="_blank" rel="noopener" hidden>WhatsApp</a>' : '') +
           '<span class="spacer"></span>' +
@@ -2979,6 +3016,7 @@
       wireDraftInput({ box: $('#leadDraft'), kind: 'lead', id: cur.id, wordEl: 'leadWords', saveEl: 'saveState-lead', sourceEl: 'leadSource' });
       var send = $('#leadSendBtn'); if (send) send.addEventListener('click', onLeadSend);
       var regen = $('#leadRegenBtn'); if (regen) regen.addEventListener('click', onLeadRegenerate);
+      var twBtn = $('#leadTwilioBtn'); if (twBtn) twBtn.addEventListener('click', onLeadTwilioSend);
       var cp = $('#leadCopyBtn'); if (cp) cp.addEventListener('click', function () { var b = $('#leadDraft'); copyText(b ? b.value : '', 'Reply copied'); });
       var smsBtn = $('#leadSmsBtn');
       if (smsBtn) smsBtn.addEventListener('click', function () {
@@ -3053,6 +3091,8 @@
     if (typeof flushDraftSave === 'function') flushDraftSave();
     $('#missedPhone').value = '';
     $('#missedName').value = '';
+    var ar = $('#missedAutoRow'); if (ar) ar.hidden = !(state.sms && state.sms.canText);
+    var ac = $('#missedAutoSms'); if (ac) ac.checked = true;
     $('#missedModal').classList.add('open');
     setTimeout(function () { $('#missedPhone').focus(); }, 30);
   }
@@ -3065,14 +3105,18 @@
     var btn = $('#missedSubmit');
     if (btn) { btn.disabled = true; btn.textContent = 'Creating...'; }
     try {
-      var res = await api('/api/leads/missed-call', { method: 'POST', body: { phone: phone, name: name } });
+      var autoCb = $('#missedAutoSms');
+      var autoSend = !!(autoCb && autoCb.checked && !$('#missedAutoRow').hidden && state.sms && state.sms.canText);
+      var res = await api('/api/leads/missed-call', { method: 'POST', body: { phone: phone, name: name, autoSend: autoSend } });
       state = res.state;
       selected.leads = res.lead.id;
       leadStage = 'all';
       $('#missedModal').classList.remove('open');
       setTab('leads');
       renderAll();
-      toast('Missed call logged - text-back draft ready');
+      if (res.smsSent) toast('Missed call logged - text-back sent via Twilio');
+      else if (res.smsError) toast('Missed call logged. SMS failed: ' + res.smsError);
+      else toast('Missed call logged - text-back draft ready');
     } catch (e) { toast(e.message); if (btn) { btn.disabled = false; btn.textContent = 'Create text-back'; } }
   }
 
@@ -3258,7 +3302,7 @@
     }
     return '<article class="detail-card">' +
       '<div class="detail-top"><div><div class="detail-reviewer">' + esc(q.customerName) + '</div>' +
-      '<div class="detail-meta"><span>' + esc(q.customerEmail || '') + '</span><span>&middot;</span><span>' + timeAgo(q.createdAt) + '</span></div></div>' +
+      '<div class="detail-meta"><span>' + esc(q.customerEmail || '') + '</span><span>&middot;</span><span>' + timeAgo(q.createdAt) + '</span>' + (q.signatureName ? '<span>&middot;</span><span>Signed by ' + esc(q.signatureName) + ' ' + timeAgo(q.signatureAt) + '</span>' : '') + '</div></div>' +
       '<div class="detail-head-right"><span class="badge2 ' + quoteStatusClass(q.status) + '">' + quoteStatusLabel(q.status) + '</span></div></div>' +
       '<div class="quote-paper">' +
         '<div class="qp-top"><div class="qp-biz">' + esc(s.businessName || 'Your business') + (s.phone ? '<small>' + esc(s.phone) + '</small>' : '') + '</div>' +
@@ -3411,10 +3455,10 @@
     } catch (e) { toast(e.message); }
   }
 
-  function openQuoteModal() {
+  function openQuoteModal(prefill) {
     flushDraftSave();
-    $('#quoteName').value = '';
-    $('#quoteEmail').value = '';
+    $('#quoteName').value = (prefill && prefill.name) || '';
+    $('#quoteEmail').value = (prefill && prefill.email) || '';
     $('#quoteNotes').value = '';
     quoteDraftItems = {};
     renderQuoteSvcList();
@@ -3499,6 +3543,190 @@
     if (btn) { btn.disabled = false; btn.textContent = 'Create quote'; }
   }
 
+  /* ---------- CUSTOMERS (derived CRM-light view) ---------- */
+  function customerKey(email, phone, fallback) {
+    var em = String(email || '').trim().toLowerCase();
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return 'e:' + em;
+    var d = String(phone || '').replace(/[^\d]/g, '');
+    if (d.length >= 7) return 'p:' + d;
+    return 'n:' + String(fallback || '').trim().toLowerCase();
+  }
+  function buildCustomers() {
+    var map = {};
+    function get(key, name, email, phone) {
+      if (!map[key]) map[key] = { key: key, name: name || '', email: email || '', phone: phone || '', leads: [], quotes: [], invoices: [], reminders: [], lastAt: 0 };
+      var c = map[key];
+      if (name && (!c.name || c.name === 'Unknown')) c.name = name;
+      if (email && !c.email) c.email = email;
+      if (phone && !c.phone) c.phone = phone;
+      return c;
+    }
+    (state.leads || []).forEach(function (l) {
+      var contact = String(l.contact || '');
+      var isEmail = /@/.test(contact);
+      var key = customerKey(isEmail ? contact : '', isEmail ? '' : contact, l.name);
+      var c = get(key, l.name, isEmail ? contact : '', isEmail ? '' : contact);
+      c.leads.push(l);
+      c.lastAt = Math.max(c.lastAt, l.createdAt || 0, l.contactedAt || 0);
+    });
+    (state.quotes || []).forEach(function (q) {
+      var c = get(customerKey(q.customerEmail, '', q.customerName), q.customerName, q.customerEmail, '');
+      c.quotes.push(q);
+      c.lastAt = Math.max(c.lastAt, q.createdAt || 0, q.decidedAt || 0);
+    });
+    (state.invoices || []).forEach(function (inv) {
+      var c = get(customerKey(inv.customerEmail, '', inv.customerName), inv.customerName, inv.customerEmail, '');
+      c.invoices.push(inv);
+      c.lastAt = Math.max(c.lastAt, inv.createdAt || 0, inv.paidAt || 0);
+    });
+    (state.reminders || []).forEach(function (r) {
+      if (r.doneAt) return;
+      var c = get(customerKey(r.customerEmail, '', r.customerName), r.customerName, r.customerEmail, '');
+      c.reminders.push(r);
+    });
+    var list = Object.keys(map).map(function (k) { return map[k]; });
+    list.forEach(function (c) {
+      c.paid = c.invoices.reduce(function (s, i) { return s + (i.status === 'paid' ? Number(i.total) || 0 : 0); }, 0);
+      c.unpaid = c.invoices.reduce(function (s, i) { return s + (i.status !== 'paid' ? Number(i.total) || 0 : 0); }, 0);
+      c.openQuotes = c.quotes.filter(function (q) { return q.status === 'sent' || q.status === 'draft'; }).length;
+      c.sortedQuotes = c.quotes.slice().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+      c.sortedInvoices = c.invoices.slice().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+      c.sortedLeads = c.leads.slice().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+    });
+    list.sort(function (a, b) { return (b.lastAt || 0) - (a.lastAt || 0); });
+    return list;
+  }
+  function customerReengageText(c) {
+    var s = state.settings || {};
+    var first = String(c.name || '').trim().split(/\s+/)[0] || 'there';
+    var biz = s.businessName || 'us';
+    var lastInv = c.sortedInvoices && c.sortedInvoices[0];
+    var svc = lastInv && lastInv.items && lastInv.items[0] ? lastInv.items[0].name : 'your last visit';
+    return 'Hi ' + first + ',\n\nHope you are keeping well! It has been a little while since ' + svc + ' with ' + biz + '. If it is due again, or if anything needs a check, just reply here and we will get you booked in.\n\nThanks,\n' + (s.signature || biz);
+  }
+  function bindReminderButtons(root) {
+    $all('[data-rem-done]', root).forEach(function (b) { b.addEventListener('click', function () { onReminderDone(b.getAttribute('data-rem-done')); }); });
+    $all('[data-rem-del]', root).forEach(function (b) { b.addEventListener('click', function () { onReminderDelete(b.getAttribute('data-rem-del')); }); });
+    $all('[data-rem-email]', root).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var r = (state.reminders || []).find(function (x) { return x.id === b.getAttribute('data-rem-email'); });
+        if (!r) return;
+        var first = String(r.customerName || '').trim().split(/\s+/)[0] || 'there';
+        var s = state.settings || {};
+        openGmailCompose(r.customerEmail, 'Service reminder', 'Hi ' + first + ',\n\nHope you are keeping well! Just a friendly reminder that ' + (r.note || 'your next service') + ' is coming up. Reply here and we will get you booked in.\n\nThanks,\n' + (s.signature || s.businessName || ''));
+      });
+    });
+  }
+  function renderCustomers() {
+    var body = $('#customersBody');
+    if (!body) return;
+    var all = buildCustomers();
+    var q = String(window.__custSearch || '').trim().toLowerCase();
+    var qDigits = q.replace(/[^\d]/g, '');
+    var list = all.filter(function (c) {
+      if (!q) return true;
+      return (c.name || '').toLowerCase().indexOf(q) > -1 || (c.email || '').toLowerCase().indexOf(q) > -1 || (qDigits.length >= 3 && String(c.phone || '').replace(/[^\d]/g, '').indexOf(qDigits) > -1);
+    });
+    var cur = window.__custSelected && list.find(function (c) { return c.key === window.__custSelected; });
+    if (!cur && list.length) { cur = list[0]; window.__custSelected = cur.key; }
+    var remAll = (state.reminders || []).filter(function (r) { return !r.doneAt; }).slice().sort(function (a, b) { return (a.dueAt || 0) - (b.dueAt || 0); });
+    var remHtml = '<div class="form-card" style="margin-bottom:16px"><h3 style="margin:0 0 8px;font-size:15px">Service reminders</h3>' +
+      (remAll.length ? remAll.map(function (r) {
+        var due = r.dueAt <= Date.now();
+        return '<div class="check-row" style="display:flex;align-items:center;gap:10px;padding:6px 0"><span style="flex:1"><b>' + esc(r.customerName) + '</b> &mdash; ' + esc(r.note || 'Service reminder') + '<br><span style="font-size:12px;color:' + (due ? 'var(--red)' : 'var(--muted)') + '">' + (due ? 'Due now (' : 'Due ') + fmtDate(r.dueAt) + (due ? ')' : '') + (r.customerEmail ? ' &middot; ' + esc(r.customerEmail) : '') + '</span></span>' +
+          (r.customerEmail ? '<button class="btn btn-ghost btn-sm" type="button" data-rem-email="' + esc(r.id) + '">Open in Gmail</button>' : '') +
+          '<button class="btn btn-ghost btn-sm" type="button" data-rem-done="' + esc(r.id) + '">Done</button>' +
+          '<button class="btn btn-quiet btn-sm" type="button" data-rem-del="' + esc(r.id) + '">Delete</button></div>';
+      }).join('') : '<p class="hint" style="margin:0">No service reminders yet. Add one from a paid invoice or from a customer below (e.g. "boiler service due in 12 months").</p>') + '</div>';
+    if (!list.length) {
+      body.innerHTML = remHtml + '<div class="empty"><b>No customers yet.</b>Leads, quotes and invoices appear here automatically, grouped by email or phone number.</div>';
+      bindReminderButtons(body);
+      return;
+    }
+    var listHtml = list.map(function (c) {
+      return '<button class="review-item' + (cur && c.key === cur.key ? ' active' : '') + '" type="button" data-key="' + esc(c.key) + '">' +
+        '<span class="avatar">' + esc(initials(c.name)) + '</span>' +
+        '<span class="ri-body"><span class="ri-top"><span class="ri-name">' + esc(c.name || 'Customer') + '</span>' + (c.unpaid > 0 ? '<span class="ri-total">' + money(c.unpaid) + '</span>' : '') + '</span>' +
+        '<span class="ri-meta"><span>' + esc(c.email || c.phone || '') + '</span></span>' +
+        '<span class="ri-meta" style="margin-top:6px"><span class="badge2 st-blue">' + c.quotes.length + (c.quotes.length === 1 ? ' quote' : ' quotes') + '</span><span class="badge2 ' + (c.unpaid > 0 ? 'st-amber' : 'st-green') + '">' + c.invoices.length + (c.invoices.length === 1 ? ' invoice' : ' invoices') + '</span><span>' + timeAgo(c.lastAt) + '</span></span></span></button>';
+    }).join('');
+    var detail = '';
+    if (cur) {
+      var items = [];
+      cur.sortedInvoices.forEach(function (inv) { items.push({ at: inv.createdAt || 0, html: '<div style="display:flex;gap:10px;align-items:center;padding:6px 0"><span class="badge2 ' + invoiceStatusClass(inv) + '">' + invoiceStatusLabel(inv) + '</span><span style="flex:1"><b>' + esc(inv.ref) + '</b> &middot; ' + money(inv.total, inv.currency) + '</span><span style="font-size:12px;color:var(--muted)">' + timeAgo(inv.createdAt) + '</span></div>' }); });
+      cur.sortedQuotes.forEach(function (qt) { items.push({ at: qt.createdAt || 0, html: '<div style="display:flex;gap:10px;align-items:center;padding:6px 0"><span class="badge2 ' + quoteStatusClass(qt.status) + '">' + quoteStatusLabel(qt.status) + '</span><span style="flex:1"><b>' + esc(qt.ref) + '</b> &middot; ' + money(qt.total, qt.currency) + '</span><span style="font-size:12px;color:var(--muted)">' + timeAgo(qt.createdAt) + '</span></div>' }); });
+      cur.sortedLeads.forEach(function (l) { items.push({ at: l.createdAt || 0, html: '<div style="display:flex;gap:10px;align-items:center;padding:6px 0"><span class="badge2 ' + leadStatusClass(l.status) + '">' + leadStatusLabel(l.status) + '</span><span style="flex:1">' + esc(l.message || 'Lead') + '</span><span style="font-size:12px;color:var(--muted)">' + timeAgo(l.createdAt) + '</span></div>' }); });
+      items.sort(function (a, b) { return b.at - a.at; });
+      detail = '<article class="detail-card">' +
+        '<div class="detail-top"><div><div class="detail-reviewer">' + esc(cur.name || 'Customer') + '</div><div class="detail-meta">' + (cur.email ? '<span>' + esc(cur.email) + '</span>' : '') + (cur.phone ? '<span>' + esc(cur.phone) + '</span>' : '') + '</div></div></div>' +
+        '<div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr));margin:14px 0">' +
+          statHtml('Paid lifetime', money(cur.paid), 'invoices paid') +
+          statHtml('Unpaid', money(cur.unpaid), 'open invoices') +
+          statHtml('Open quotes', String(cur.openQuotes), 'sent / draft') +
+        '</div>' +
+        '<div class="key-row" style="margin:10px 0 14px">' +
+          '<button class="btn btn-solid btn-sm" type="button" id="custQuoteBtn">+ New quote</button>' +
+          '<button class="btn btn-ghost btn-sm" type="button" id="custInvoiceBtn">+ New invoice</button>' +
+          '<button class="btn btn-ghost btn-sm" type="button" id="custRemindBtn">Service reminder</button>' +
+        '</div>' +
+        '<div class="followup-box"><h4>Win them back</h4><p class="sub">A friendly re-engagement message for a past customer.</p>' +
+        '<textarea class="draft" id="custReengageBox" style="min-height:110px" maxlength="1200">' + esc(customerReengageText(cur)) + '</textarea>' +
+        '<div class="actions" style="margin-top:10px"><button class="btn btn-ghost btn-sm" type="button" id="custReengageCopyBtn">Copy</button>' + (cur.email ? '<button class="btn btn-ghost btn-sm" type="button" id="custReengageMailBtn">Open in Gmail</button>' : '') + '</div></div>' +
+        '<div style="margin-top:16px"><h4 style="margin:0 0 6px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)">History</h4>' + (items.length ? items.map(function (x) { return x.html; }).join('') : '<p class="hint">No history yet.</p>') + '</div>' +
+      '</article>';
+    }
+    body.innerHTML = remHtml + '<div class="inbox-grid"><div class="review-list">' + listHtml + '</div><div class="detail-col">' + detail + '</div></div>';
+    $all('.review-item', body).forEach(function (el) {
+      el.addEventListener('click', function () { window.__custSelected = el.getAttribute('data-key'); renderCustomers(); });
+    });
+    bindReminderButtons(body);
+    if (cur) {
+      var qb = $('#custQuoteBtn'); if (qb) qb.addEventListener('click', function () { openQuoteModal({ name: cur.name, email: cur.email }); });
+      var ib = $('#custInvoiceBtn'); if (ib) ib.addEventListener('click', function () { openInvoiceModal({ name: cur.name, email: cur.email }); });
+      var rb = $('#custRemindBtn'); if (rb) rb.addEventListener('click', function () { onAddReminder(cur.name, cur.email, ''); });
+      var rc = $('#custReengageCopyBtn'); if (rc) rc.addEventListener('click', function () { var b = $('#custReengageBox'); if (b) copyText(b.value, 'Message copied'); });
+      var rm = $('#custReengageMailBtn'); if (rm) rm.addEventListener('click', function () { var b = $('#custReengageBox'); openGmailCompose(cur.email, 'Checking in', b ? b.value : ''); });
+    }
+  }
+  async function onAddReminder(name, email, note) {
+    var months = window.prompt('Remind in how many months? (1-24)', '6');
+    if (months === null) return;
+    var m = Math.round(Number(months));
+    if (!Number.isInteger(m) || m < 1 || m > 24) { toast('Enter a whole number of months from 1 to 24.'); return; }
+    var noteText = note;
+    if (noteText === undefined || noteText === null || noteText === '') {
+      var answer = window.prompt('What is the reminder about?', 'Service due');
+      if (answer === null) return;
+      noteText = answer;
+    }
+    try {
+      var res = await api('/api/reminders', { method: 'POST', body: { customerName: name, customerEmail: email || '', note: noteText, months: m } });
+      state = res.state;
+      renderAll();
+      toast('Service reminder set for ' + fmtDate(res.reminder.dueAt));
+    } catch (e) { toast(e.message); }
+  }
+  async function onReminderDone(id) {
+    try { var res = await api('/api/reminders/' + encodeURIComponent(id) + '/done', { method: 'POST', body: {} }); state = res.state; renderAll(); toast('Reminder done'); } catch (e) { toast(e.message); }
+  }
+  async function onReminderDelete(id) {
+    try { var res = await api('/api/reminders/' + encodeURIComponent(id), { method: 'DELETE' }); state = res.state; renderAll(); toast('Reminder deleted'); } catch (e) { toast(e.message); }
+  }
+
+  async function onLeadTwilioSend() {
+    var box = $('#leadDraft');
+    var text = box ? box.value.trim() : '';
+    if (!text) { toast('Write or generate the text message first.'); return; }
+    var btn = $('#leadTwilioBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Sending SMS...'; }
+    try {
+      var res = await api('/api/leads/' + encodeURIComponent(selected.leads) + '/sms', { method: 'POST', body: { text: text } });
+      state = res.state; leadStage = 'all';
+      toast('Text sent via Twilio - lead marked as contacted');
+      renderAll();
+    } catch (e) { toast(e.message); if (btn) { btn.disabled = false; btn.textContent = 'Send text via Twilio'; } }
+  }
+
   /* ---------- INVOICES ---------- */
   var invoiceDraftItems = {};
   function invoiceStatusLabel(inv) {
@@ -3554,6 +3782,7 @@
       actions += '<button class="btn btn-ghost" id="invoiceCopyEmailBtn" type="button">Copy email</button>';
     } else {
       actions += '<button class="btn btn-ghost" id="invoiceUnpaidBtn" type="button">Mark as unpaid</button>';
+      actions += '<button class="btn btn-ghost" id="invoiceRemind6Btn" type="button">Service reminder</button>';
       actions += '<button class="btn btn-solid" id="invoiceReviewBtn" type="button">' + (inv.reviewRequestedAt ? 'Send review request again' : 'Request a review') + '</button>';
     }
     actions += '<button class="btn btn-ghost" id="invoicePrintBtn" type="button">Print / Save PDF</button>';
@@ -3637,6 +3866,7 @@
     var bind = function (id, fn) { var el = $(id); if (el) el.addEventListener('click', fn); };
     bind('#invoicePaidBtn', function () { onInvoiceAction('mark-paid'); });
     bind('#invoiceUnpaidBtn', function () { onInvoiceAction('mark-unpaid'); });
+    bind('#invoiceRemind6Btn', function () { var inv = findIn(state.invoices, selected.invoices); if (inv) onAddReminder(inv.customerName, inv.customerEmail, 'Service due (' + (inv.items[0] ? inv.items[0].name : 'last job') + ')'); });
     bind('#invoiceGmailSendBtn', onInvoiceGmailSend);
     bind('#invoiceEmailBtn', function () {
       var inv = findIn(state.invoices, selected.invoices); if (!inv) return;
@@ -3734,10 +3964,10 @@
     } catch (e) { toast(e.message); }
   }
 
-  function openInvoiceModal() {
+  function openInvoiceModal(prefill) {
     flushDraftSave();
-    $('#invoiceName').value = '';
-    $('#invoiceEmail').value = '';
+    $('#invoiceName').value = (prefill && prefill.name) || '';
+    $('#invoiceEmail').value = (prefill && prefill.email) || '';
     $('#invoiceNotes').value = '';
     invoiceDraftItems = {};
     renderInvoiceSvcList();
@@ -4685,7 +4915,7 @@
     var map2 = {
       'set-bookingStart': s.bookingStart || '09:00', 'set-bookingEnd': s.bookingEnd || '17:00',
       'set-bookingSlotMinutes': String(s.bookingSlotMinutes || 60), 'set-bookingLeadHours': String(s.bookingLeadHours == null ? 2 : s.bookingLeadHours),
-      'set-instagram': s.instagram || '', 'set-facebookPage': s.facebookPage || '', 'set-reviewLink': s.reviewLink || ''
+      'set-instagram': s.instagram || '', 'set-facebookPage': s.facebookPage || '', 'set-reviewLink': s.reviewLink || '', 'set-paymentLink': s.paymentLink || '', 'set-depositPercent': String(s.depositPercent || 0)
     };
     Object.keys(map2).forEach(function (id) {
       var el = document.getElementById(id);
@@ -4715,6 +4945,10 @@
       if (bEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(bEmail)) throw new Error('Please enter a valid business email.');
       if (!Number.isInteger(qv) || qv < 1 || qv > 60) throw new Error('Quotes valid for must be a whole number from 1 to 60 days.');
       if (!Number.isInteger(fd) || fd < 1 || fd > 30) throw new Error('Follow-up reminder must be a whole number from 1 to 30 days.');
+      var dep = Number($('#set-depositPercent').value || 0);
+      if (!Number.isInteger(dep) || dep < 0 || dep > 100) throw new Error('Deposit must be a whole percentage from 0 to 100.');
+      var payLink = $('#set-paymentLink').value.trim();
+      if (payLink && !/^https?:\/\/\S+$/i.test(payLink)) throw new Error('Payment link must start with http:// or https://.');
       var body = {
         businessName: $('#set-businessName').value.trim(),
         phone: $('#set-phone').value.trim(),
@@ -4734,7 +4968,9 @@
         bookingDays: Array.from(document.querySelectorAll('#bookingDaysPicks input:checked')).map(function (c) { return c.value; }).join(',') || '1,2,3,4,5',
         instagram: $('#set-instagram').value.trim().replace(/^@/, ''),
         facebookPage: $('#set-facebookPage').value.trim(),
-        reviewLink: $('#set-reviewLink').value.trim()
+        reviewLink: $('#set-reviewLink').value.trim(),
+        paymentLink: payLink,
+        depositPercent: dep
       };
       if (!body.businessName) throw new Error('Business name is required.');
       if (!Number.isInteger(body.bookingLeadHours) || body.bookingLeadHours < 0 || body.bookingLeadHours > 168) throw new Error('Minimum notice must be a whole number of hours from 0 to 168.');
@@ -4822,6 +5058,7 @@
         leads: state.leads,
         quotes: state.quotes,
         invoices: state.invoices || [],
+        reminders: state.reminders || [],
         documents: state.documents,
         bookings: state.bookings || [],
         activity: state.activity,
@@ -5257,6 +5494,7 @@
     renderLeads();
     renderQuotes();
     renderInvoices();
+    renderCustomers();
     renderCalendar();
     renderDocuments();
     renderHistory();
@@ -5389,6 +5627,8 @@
     $('#addQuoteBtn').addEventListener('click', openQuoteModal);
     $('#priceListBtn').addEventListener('click', openPriceModal);
     $('#addInvoiceBtn').addEventListener('click', openInvoiceModal);
+    var cs = $('#custSearch');
+    if (cs) cs.addEventListener('input', function () { window.__custSearch = cs.value; renderCustomers(); });
     $('#priceListBtn2').addEventListener('click', openPriceModal);
     $('#invoiceForm').addEventListener('submit', onInvoiceSubmit);
     $('#invoiceCancel').addEventListener('click', closeAllModals);

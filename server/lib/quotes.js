@@ -78,6 +78,24 @@ function quoteDocumentHtml(quote, settings) {
   )).join('');
   const notesBlock = quote.notes ? '<div class="notes"><div class="label">Notes</div><p>' + esc(quote.notes) + '</p></div>' : '';
   const valid = fmtDate(quote.validUntil);
+  const payLink = String((settings && settings.paymentLink) || '').trim();
+  const depPct = Math.max(0, Math.min(100, Math.round(Number(settings && settings.depositPercent) || 0)));
+  const depAmount = formatMoney(round2((Number(quote.total) || 0) * depPct / 100), quote.currency);
+  const depositBlock = (quote.status === 'sent' && payLink && depPct > 0)
+    ? '<div class="paybox"><div class="label">Book your slot</div><p>Pay a ' + depPct + '% deposit of <b>' + depAmount + '</b> to lock in the job.</p><a class="paybtn" href="' + esc(payLink) + '" target="_blank" rel="noopener">Pay deposit &rarr;</a></div>'
+    : '';
+  const signedLine = (quote.status === 'accepted' && quote.signatureName)
+    ? '<div class="signed">Accepted by ' + esc(quote.signatureName) + (quote.signatureAt ? ' on ' + fmtDate(quote.signatureAt) : '') + '.</div>'
+    : '';
+  const signBox = quote.status === 'sent'
+    ? '<div class="signbox" id="signBox"><div class="label">Accept this quote</div><p>Type your full name to sign and accept. We will get the job booked in and send your invoice.</p>' +
+      '<div class="signrow"><input id="signName" type="text" maxlength="100" placeholder="Your full name" autocomplete="name" aria-label="Your full name"><button type="button" id="signAccept">Accept quote</button></div>' +
+      '<div class="signerr" id="signErr"></div>' +
+      '<button type="button" class="decline" id="signDecline">No thanks, decline this quote</button></div>'
+    : '';
+  const scriptBlock = quote.status === 'sent'
+    ? '<script>(function(){var qid=' + JSON.stringify(String(quote.id)) + ';var qs=location.search.indexOf("demo=1")>-1?"?demo=1":"";function post(action,body){return fetch("/api/quote-public/"+encodeURIComponent(qid)+"/"+action+qs,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body||{})}).then(function(r){return r.json().then(function(j){return {ok:r.ok,data:j};});});}var b=document.getElementById("signAccept"),n=document.getElementById("signName"),e=document.getElementById("signErr"),d=document.getElementById("signDecline");if(!b)return;b.addEventListener("click",function(){var name=(n.value||"").trim();if(name.length<2){e.textContent="Please type your full name to sign.";n.focus();return;}b.disabled=true;b.textContent="Accepting...";post("accept",{name:name}).then(function(r){if(!r.ok){e.textContent=(r.data&&r.data.error)||"Could not accept - please try again.";b.disabled=false;b.textContent="Accept quote";return;}location.reload();}).catch(function(){e.textContent="Network error - please try again.";b.disabled=false;b.textContent="Accept quote";});});if(d)d.addEventListener("click",function(){if(!confirm("Decline this quote?"))return;post("decline",{}).then(function(r){if(r.ok)location.reload();else e.textContent=(r.data&&r.data.error)||"Could not decline.";});});})();</' + 'script>'
+    : '';
   return '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>Quote ' + esc(quote.ref) + ' \u2014 ' + biz + '</title>\n<style>\n' +
     '*{box-sizing:border-box}body{margin:0;background:#f4f3ef;color:#0b1322;font-family:"Inter","Segoe UI",ui-sans-serif,system-ui,Arial,sans-serif;-webkit-font-smoothing:antialiased}\n' +
     '.toolbar{max-width:820px;margin:22px auto 0;padding:0 20px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}\n' +
@@ -97,8 +115,19 @@ function quoteDocumentHtml(quote, settings) {
     '.notes{margin-top:26px;padding-top:20px;border-top:1px solid rgba(15,28,56,.12)}.notes p{margin:0;font-size:13.5px;line-height:1.6;color:#27324a;white-space:pre-wrap;max-width:60ch}\n' +
     '.valid{margin-top:18px;font-size:12.5px;color:#606b82}\n' +
     '.sign{margin-top:34px;padding-top:18px;border-top:1px solid rgba(15,28,56,.12);font-size:13.5px;font-weight:600}\n' +
+    '.signed{margin-top:18px;font-size:13.5px;font-weight:600;color:#0f7a4f}\n' +
+    '.paybox,.signbox{margin-top:26px;padding:20px 22px;border:1px solid rgba(15,28,56,.14);border-radius:14px;background:#f8f7f3}\n' +
+    '.paybox p,.signbox p{margin:0 0 12px;font-size:13.5px;line-height:1.55;color:#27324a}\n' +
+    '.paybtn{display:inline-block;padding:11px 20px;border-radius:999px;background:#0f7a4f;color:#fff;text-decoration:none;font-size:13.5px;font-weight:600}\n' +
+    '.signrow{display:flex;gap:10px;flex-wrap:wrap}\n' +
+    '.signrow input{flex:1;min-width:180px;height:42px;padding:0 14px;border:1px solid rgba(15,28,56,.2);border-radius:10px;font:inherit;font-size:15px;background:#fff}\n' +
+    '.signrow button,.decline{font:inherit;cursor:pointer}\n' +
+    '.signrow button{height:42px;padding:0 22px;border-radius:999px;border:none;background:#0b1426;color:#f5f8ff;font-size:13.5px;font-weight:600}\n' +
+    '.signrow button:disabled{opacity:.6;cursor:default}\n' +
+    '.signerr{margin-top:8px;font-size:12.5px;color:#b42318;min-height:16px}\n' +
+    '.decline{margin-top:6px;padding:0;border:none;background:none;color:#606b82;font-size:12.5px;text-decoration:underline}\n' +
     '@media(max-width:640px){.sheet{margin:14px 12px 40px;padding:28px 22px 26px;border-radius:14px}.doc-title{text-align:left}.toolbar{padding:0 16px}}\n' +
-    '@media print{body{background:#fff}.toolbar{display:none}.sheet{max-width:none;margin:0;border:none;box-shadow:none;border-radius:0;padding:24px 8px}}\n' +
+    '@media print{body{background:#fff}.toolbar{display:none}.sheet{max-width:none;margin:0;border:none;box-shadow:none;border-radius:0;padding:24px 8px}.signbox{display:none}}\n' +
     '</style>\n</head>\n<body>\n' +
     '<div class="toolbar"><a href="/app#quotes">&larr; Back to dashboard</a><button type="button" onclick="window.print()">Print / Save as PDF</button></div>\n' +
     '<div class="sheet">\n' +
@@ -111,8 +140,9 @@ function quoteDocumentHtml(quote, settings) {
     '  <div class="total-row"><div class="total-box"><span>Total</span><b>' + formatMoney(quote.total, quote.currency) + '</b></div></div>\n' +
     notesBlock + '\n' +
     '  <div class="valid">This quote is valid until ' + valid + '.</div>\n' +
+    signedLine + depositBlock + signBox +
     (sig ? '  <div class="sign">' + sig + '</div>\n' : '') +
-    '</div>\n</body>\n</html>\n';
+    '</div>\n' + scriptBlock + '</body>\n</html>\n';
 }
 
 module.exports = { VALID_DAYS, round2, formatMoney, nextQuoteRef, buildQuote, quoteDocumentHtml, fmtDate };

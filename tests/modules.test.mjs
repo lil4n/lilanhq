@@ -2685,18 +2685,18 @@ test('Invoices money loop: accepted quote -> invoice -> paid -> review request, 
     // Draft quote cannot be invoiced yet.
     assert.equal((await sendJson(base, '/api/invoices', 'POST', { quoteId: qid })).res.status, 409);
     assert.equal((await sendJson(base, '/api/quotes/' + qid + '/send', 'POST', {})).res.status, 200);
-    assert.equal((await sendJson(base, '/api/quotes/' + qid + '/accept', 'POST', {})).res.status, 200);
-    // Accepted quote -> invoice.
-    const invRes = await sendJson(base, '/api/invoices', 'POST', { quoteId: qid });
-    assert.equal(invRes.res.status, 201);
-    const inv = invRes.data.invoice;
+    const accepted = await sendJson(base, '/api/quotes/' + qid + '/accept', 'POST', {});
+    assert.equal(accepted.res.status, 200);
+    // Accepting a quote automatically creates its invoice (the money loop starts right away).
+    const inv = accepted.data.invoice;
+    assert.ok(inv && inv.id);
     assert.match(inv.id, /^i_[0-9a-f-]{36}$/);
     assert.match(inv.ref, /^INV-\d{4}-0001$/);
     assert.equal(inv.status, 'unpaid');
     assert.equal(inv.quoteId, qid);
     assert.equal(inv.total, q.data.quote.total);
     assert.ok(inv.dueAt > inv.createdAt);
-    // One invoice per quote.
+    // One invoice per quote: asking again is rejected.
     const dup = await sendJson(base, '/api/invoices', 'POST', { quoteId: qid });
     assert.equal(dup.res.status, 409);
     // Public invoice page renders and escapes.
@@ -2747,4 +2747,100 @@ test('Invoices money loop: accepted quote -> invoice -> paid -> review request, 
     assert.equal(dst.invoices[0].customerName, 'David Byrne');
     assert.equal(dst.invoices[0].status, 'unpaid');
   });
+});
+
+test('Round 10: public quote e-signature, deposit link, service reminders and Twilio auto text-back', async () => {
+  const http = await import('node:http');
+  const smsBodies = [];
+  const mock = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      if (/\/Messages\.json$/.test(req.url || '')) {
+        const params = new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
+        smsBodies.push(params);
+        res.writeHead(201, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify({ sid: 'SM' + smsBodies.length, status: 'queued' }));
+      }
+      res.writeHead(404); res.end('{}');
+    });
+  });
+  await new Promise((r) => mock.listen(0, '127.0.0.1', r));
+  const prevTw = process.env.TWILIO_API_BASE;
+  process.env.TWILIO_API_BASE = 'http://127.0.0.1:' + mock.address().port;
+  try {
+    await withServer(async (base) => {
+      assert.equal((await sendJson(base, '/api/settings', 'PUT', { paymentLink: 'not-a-url' })).res.status, 400);
+      assert.equal((await sendJson(base, '/api/settings', 'PUT', { depositPercent: 150 })).res.status, 400);
+      const set = await sendJson(base, '/api/settings', 'PUT', { paymentLink: 'https://pay.example.com/deposit', depositPercent: 25 });
+      assert.equal(set.res.status, 200);
+      assert.equal(set.data.settings.paymentLink, 'https://pay.example.com/deposit');
+      assert.equal(set.data.settings.depositPercent, 25);
+      const st0 = await (await fetch(base + '/api/state')).json();
+      const svc = st0.catalogue[0];
+      const q = await sendJson(base, '/api/quotes', 'POST', { customerName: 'Aoife Byrne', customerEmail: 'aoife@example.com', notes: 'Boiler job', items: [{ id: svc.id, qty: 2 }] });
+      const qid = q.data.quote.id;
+      await sendJson(base, '/api/quotes/' + qid + '/send', 'POST', {});
+      const qpage = await (await fetch(base + '/quote/' + qid)).text();
+      assert.ok(qpage.includes('signAccept') && qpage.includes('signName'), 'public quote page has sign form');
+      assert.ok(qpage.includes('https://pay.example.com/deposit'), 'deposit payment link shown');
+      assert.ok(qpage.includes('Pay deposit'), 'deposit button shown');
+      const blank = await sendJson(base, '/api/quote-public/' + qid + '/accept', 'POST', { name: ' ' });
+      assert.equal(blank.res.status, 400);
+      const acc = await sendJson(base, '/api/quote-public/' + qid + '/accept', 'POST', { name: 'Aoife Byrne' });
+      assert.equal(acc.res.status, 200);
+      assert.equal(acc.data.quote.status, 'accepted');
+      assert.equal(acc.data.quote.signatureName, 'Aoife Byrne');
+      assert.ok(acc.data.quote.signatureAt > 0);
+      assert.ok(acc.data.invoice && acc.data.invoice.quoteId === qid, 'accepting creates the invoice');
+      assert.equal((await sendJson(base, '/api/quote-public/' + qid + '/accept', 'POST', { name: 'Aoife Byrne' })).res.status, 409);
+      const qpage2 = await (await fetch(base + '/quote/' + qid)).text();
+      assert.ok(qpage2.includes('Accepted by Aoife Byrne'));
+      const q2 = await sendJson(base, '/api/quotes', 'POST', { customerName: 'Bob Smith', customerEmail: 'bob@example.com', notes: '', items: [{ id: svc.id, qty: 1 }] });
+      await sendJson(base, '/api/quotes/' + q2.data.quote.id + '/send', 'POST', {});
+      const dec = await sendJson(base, '/api/quote-public/' + q2.data.quote.id + '/decline', 'POST', {});
+      assert.equal(dec.res.status, 200);
+      assert.equal(dec.data.quote.status, 'declined');
+      assert.equal((await sendJson(base, '/api/quote-public/q_missing/accept', 'POST', { name: 'X Y' })).res.status, 404);
+      const invPage = await (await fetch(base + '/invoice/' + acc.data.invoice.id)).text();
+      assert.ok(invPage.includes('Pay online') && invPage.includes('https://pay.example.com/deposit'));
+      assert.equal((await sendJson(base, '/api/reminders', 'POST', { customerName: '', customerEmail: 'x@example.com', months: 6 })).res.status, 400);
+      assert.equal((await sendJson(base, '/api/reminders', 'POST', { customerName: 'Aoife Byrne', customerEmail: 'bad', months: 6 })).res.status, 400);
+      assert.equal((await sendJson(base, '/api/reminders', 'POST', { customerName: 'Aoife Byrne', customerEmail: 'aoife@example.com', months: 0 })).res.status, 400);
+      const rem = await sendJson(base, '/api/reminders', 'POST', { customerName: 'Aoife Byrne', customerEmail: 'aoife@example.com', note: 'Boiler service due', months: 6 });
+      assert.equal(rem.res.status, 201);
+      assert.match(rem.data.reminder.id, /^m_[0-9a-f-]{36}$/);
+      assert.ok(rem.data.reminder.dueAt > Date.now() + 150 * 86400000);
+      const done = await sendJson(base, '/api/reminders/' + rem.data.reminder.id + '/done', 'POST', {});
+      assert.equal(done.res.status, 200);
+      assert.ok(done.data.reminder.doneAt > 0);
+      const delR = await sendJson(base, '/api/reminders/' + rem.data.reminder.id, 'DELETE', {});
+      assert.equal(delR.res.status, 200);
+      const lead = await sendJson(base, '/api/leads', 'POST', { name: 'Phone Lead', contact: '087 123 4567', message: 'My sink is leaking, can you call?' });
+      const lid = lead.data.lead.id;
+      assert.equal((await sendJson(base, '/api/leads/' + lid + '/sms', 'POST', { text: 'Hi, how can we help?' })).res.status, 409);
+      const cfg = await sendJson(base, '/api/sms/config', 'POST', { accountSid: 'AC999', authToken: 'tok999', from: '+15005550006', to: '+353871234567', enabled: false });
+      assert.equal(cfg.res.status, 200);
+      assert.equal(cfg.data.sms.canText, true);
+      const sent = await sendJson(base, '/api/leads/' + lid + '/sms', 'POST', { text: 'Hi, sorry we missed your call - how can we help?' });
+      assert.equal(sent.res.status, 200);
+      assert.equal(sent.data.lead.status, 'contacted');
+      assert.equal(sent.data.lead.sentVia, 'sms');
+      assert.equal(smsBodies.length, 1);
+      assert.equal(smsBodies[0].get('To'), '087 123 4567');
+      assert.match(smsBodies[0].get('Body'), /missed your call/);
+      const missed = await sendJson(base, '/api/leads/missed-call', 'POST', { phone: '087 765 4321', name: 'Missed Mia', autoSend: true });
+      assert.equal(missed.res.status, 201);
+      assert.equal(missed.data.smsSent, true);
+      assert.equal(missed.data.lead.status, 'contacted');
+      assert.equal(smsBodies.length, 2);
+      assert.equal(smsBodies[1].get('To'), '087 765 4321');
+      assert.match(smsBodies[1].get('Body'), /sorry we missed your call/i);
+      const emailLead = await sendJson(base, '/api/leads', 'POST', { name: 'Email Only', contact: 'only@example.com', message: 'Please email me a quote.' });
+      assert.equal((await sendJson(base, '/api/leads/' + emailLead.data.lead.id + '/sms', 'POST', { text: 'Hi there' })).res.status, 422);
+    });
+  } finally {
+    if (prevTw === undefined) delete process.env.TWILIO_API_BASE; else process.env.TWILIO_API_BASE = prevTw;
+    await new Promise((r) => mock.close(r));
+  }
 });

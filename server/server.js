@@ -138,8 +138,9 @@ function safeDecode(s) {
 
 function sanitizeSettingsPatch(body) {
   const out = {};
-  const strs = ['businessName', 'phone', 'tone', 'signature', 'rules', 'model', 'aiProvider', 'aiBaseUrl', 'businessEmail', 'address', 'currency', 'accent', 'bookingStart', 'bookingEnd', 'bookingDays', 'instagram', 'facebookPage', 'reviewLink'];
+  const strs = ['businessName', 'phone', 'tone', 'signature', 'rules', 'model', 'aiProvider', 'aiBaseUrl', 'businessEmail', 'address', 'currency', 'accent', 'bookingStart', 'bookingEnd', 'bookingDays', 'instagram', 'facebookPage', 'reviewLink', 'paymentLink'];
   for (const k of strs) if (typeof body[k] === 'string') out[k] = cleanStr(body[k], 2000);
+  if (typeof body.depositPercent === 'number' && Number.isFinite(body.depositPercent)) out.depositPercent = Math.round(body.depositPercent);
   if (body.clearAiKey === true) out.aiKey = '';
   else if (typeof body.aiKey === 'string' && body.aiKey.trim()) out.aiKey = body.aiKey.trim().slice(0, 200);
   if (typeof body.quoteValidDays === 'number' && Number.isFinite(body.quoteValidDays)) out.quoteValidDays = Math.round(body.quoteValidDays);
@@ -484,7 +485,7 @@ function createApp(opts) {
   }
   function smsStatus() {
     const s = store.getSms();
-    return { configured: Boolean(s.accountSid && s.authToken && s.from && s.to), enabled: Boolean(s.enabled), from: s.from || '', to: s.to || '', lastError: s.lastError || '', lastSentAt: s.lastSentAt || 0 };
+    return { configured: Boolean(s.accountSid && s.authToken && s.from && s.to), canText: Boolean(s.accountSid && s.authToken && s.from), enabled: Boolean(s.enabled), from: s.from || '', to: s.to || '', lastError: s.lastError || '', lastSentAt: s.lastSentAt || 0 };
   }
   function channelsStatus() {
     const w = store.getWhatsapp();
@@ -641,12 +642,14 @@ function createApp(opts) {
       return { ok: false, error: msg };
     }
   }
-  async function sendSms(text) {
+  async function sendTwilioSms(to, text) {
     const s = store.getSms();
-    if (!s.accountSid || !s.authToken || !s.from || !s.to) return { ok: false, error: 'SMS is not configured.' };
+    if (!s.accountSid || !s.authToken || !s.from) return { ok: false, error: 'Twilio is not configured (Account SID, auth token and from number are needed).' };
+    const dest = String(to || '').trim();
+    if (dest.replace(/[^\d]/g, '').length < 7) return { ok: false, error: 'That contact is not a usable phone number.' };
     const base = String(process.env.TWILIO_API_BASE || 'https://api.twilio.com').replace(/\/+$/, '');
     try {
-      const body = new URLSearchParams({ To: s.to, From: s.from, Body: String(text || '').slice(0, 320) });
+      const body = new URLSearchParams({ To: dest, From: s.from, Body: String(text || '').slice(0, 320) });
       const res = await fetch(base + '/2010-04-01/Accounts/' + encodeURIComponent(s.accountSid) + '/Messages.json', {
         method: 'POST',
         headers: { authorization: 'Basic ' + Buffer.from(s.accountSid + ':' + s.authToken).toString('base64'), 'content-type': 'application/x-www-form-urlencoded' },
@@ -667,6 +670,11 @@ function createApp(opts) {
       store.updateSms({ lastError: msg });
       return { ok: false, error: msg };
     }
+  }
+  async function sendSms(text) {
+    const s = store.getSms();
+    if (!s.accountSid || !s.authToken || !s.from || !s.to) return { ok: false, error: 'SMS is not configured.' };
+    return sendTwilioSms(s.to, text);
   }
   async function pushToAll(payload) {
     const p = store.getPush();
@@ -1081,11 +1089,12 @@ function createApp(opts) {
     const leads = store.getCollection('leads').slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     const quotes = store.getCollection('quotes').slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     const invoices = store.getCollection('invoices').slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    const reminders = store.getCollection('reminders').slice().sort((a, b) => (a.dueAt || 0) - (b.dueAt || 0));
     const documents = store.getCollection('documents').slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     const bookings = leads.filter((l) => l.booking).map((l) => Object.assign({ leadId: l.id, name: l.name || '', phone: l.phone || '', email: l.email || '', status: l.status || '' }, l.booking));
     return {
       settings: store.publicSettings(),
-      reviews, emails, leads, quotes, invoices, documents, bookings,
+      reviews, emails, leads, quotes, invoices, reminders, documents, bookings,
       catalogue: store.getCatalogue(),
       activity: store.getActivity().slice(0, 200),
       notifications: store.getNotifications().slice(0, 50),
@@ -1105,6 +1114,23 @@ function createApp(opts) {
         documents: docStats(documents)
       }
     };
+  }
+
+  /* Create (or return) the invoice for a quote - used when a quote is accepted so the money loop starts automatically. */
+  function createInvoiceFromQuote(quote, now) {
+    const existing = store.getCollection('invoices').find((inv) => inv.quoteId === quote.id);
+    if (existing) return existing;
+    const settings = store.getSettings();
+    const t = now || Date.now();
+    const invoice = {
+      id: newId('i'), ref: store.nextInvoiceRef(t), quoteId: quote.id, quoteRef: quote.ref,
+      customerName: quote.customerName, customerEmail: quote.customerEmail, notes: quote.notes || '',
+      items: quote.items.map((it) => ({ ...it })), total: quote.total, currency: quote.currency || settings.currency || 'EUR',
+      status: 'unpaid', createdAt: t, dueAt: t + 14 * 86400000, sentAt: null, emailedAt: null, paidAt: null, reviewRequestedAt: null, lastReminderAt: null
+    };
+    store.addItem('invoices', invoice);
+    store.addActivity({ module: 'invoices', type: 'invoice_created', itemId: invoice.id, who: invoice.customerName, label: invoice.ref });
+    return invoice;
   }
 
   function serveStatic(req, res, pathname) {
@@ -1350,8 +1376,25 @@ function createApp(opts) {
       const sig = s.signature || s.businessName || 'us';
       const draft = 'Hi, sorry we missed your call! How can we help? Reply here or call us back on ' + (s.phone || 'our number') + '. - ' + sig;
       const lead = await addLeadRecord({ name, contact: phone, source: 'Missed call', message: 'Missed call from ' + phone + ' - we could not answer. Send a quick text back or call them.' });
-      const updated = store.updateItem('leads', lead.id, { draft, draftSource: 'template', draftNote: 'Missed-call text-back draft', temperature: 'hot' });
-      return json(res, 201, { lead: updated, state: statePayload() });
+      let updated = store.updateItem('leads', lead.id, { draft, draftSource: 'template', draftNote: 'Missed-call text-back draft', temperature: 'hot' });
+      let smsSent = false;
+      let smsError = '';
+      if (body.autoSend === true) {
+        const smsCfg = store.getSms();
+        if (!smsCfg.accountSid || !smsCfg.authToken || !smsCfg.from) {
+          smsError = 'Twilio is not configured.';
+        } else {
+          const sent = await sendTwilioSms(phone, draft);
+          if (sent.ok) {
+            smsSent = true;
+            updated = store.updateItem('leads', lead.id, { status: 'contacted', contactedAt: Date.now(), sentVia: 'sms', draft });
+            store.addActivity({ module: 'leads', type: 'lead_sms', itemId: lead.id, who: updated.name, reply: draft, via: 'twilio' });
+          } else {
+            smsError = sent.error || 'SMS failed';
+          }
+        }
+      }
+      return json(res, 201, { lead: updated, smsSent, smsError, state: statePayload() });
     }
     if (method === 'POST' && !id) {
       const body = await readBody(req);
@@ -1400,6 +1443,23 @@ function createApp(opts) {
       const result = await draftLeadReply(lead, store.getSettings(), { variant: gen });
       const updated = store.updateItem('leads', id, { temperature: result.temperature, draft: result.draft, draftSource: result.source, draftNote: result.note, draftGen: gen });
       return json(res, 200, { lead: updated, state: statePayload() });
+    }
+    if (method === 'POST' && action === 'sms') {
+      const body = await readBody(req);
+      if (tooLong(body.text, 400)) return json(res, 400, { error: 'Text message is too long (max 400 characters).' });
+      const text = typeof body.text === 'string' ? body.text.replace(/\r\n/g, '\n').trim().slice(0, 320) : String(lead.draft || '').trim().slice(0, 320);
+      if (!text) return json(res, 400, { error: 'Write the text message first.' });
+      const phone = String(lead.contact || '').trim();
+      if (/@/.test(phone) || phone.replace(/[^\d]/g, '').length < 7) return json(res, 422, { error: 'This lead has no phone number to text.' });
+      const smsCfg = store.getSms();
+      if (!smsCfg.accountSid || !smsCfg.authToken || !smsCfg.from) return json(res, 409, { error: 'Connect Twilio in Admin -> SMS alerts to send text-backs automatically, or copy the message and send it from your phone.' });
+      const sent = await sendTwilioSms(phone, text);
+      if (!sent.ok) return json(res, 502, { error: 'Twilio send failed: ' + (sent.error || 'unknown error') });
+      const patch = { draft: text };
+      if (lead.status === 'new') { patch.status = 'contacted'; patch.contactedAt = Date.now(); patch.sentVia = 'sms'; }
+      const updated = store.updateItem('leads', id, patch);
+      store.addActivity({ module: 'leads', type: 'lead_sms', itemId: id, who: updated.name, reply: text, via: 'twilio' });
+      return json(res, 200, { ok: true, lead: updated, state: statePayload() });
     }
     if (method === 'POST' && action === 'send') {
       if (lead.status !== 'new') return json(res, 409, { error: 'This lead was already contacted.' });
@@ -1635,10 +1695,16 @@ function createApp(opts) {
     }
     if (method === 'POST' && action === 'accept') {
       if (quote.status !== 'sent') return json(res, 409, { error: 'Only sent quotes can be accepted.' });
-      const updated = store.updateItem('quotes', id, { status: 'accepted', decidedAt: Date.now(), followUpAt: null });
+      const body = await readBody(req);
+      const sigName = cleanStr(body.signatureName, 100);
+      const now = Date.now();
+      const patch = { status: 'accepted', decidedAt: now, followUpAt: null };
+      if (sigName) { patch.signatureName = sigName; patch.signatureAt = now; }
+      const updated = store.updateItem('quotes', id, patch);
       store.addActivity({ module: 'quotes', type: 'quote_accepted', itemId: id, who: updated.customerName, label: updated.ref });
-      notify({ module: 'quotes', type: 'quote_accepted', itemId: updated.id, title: 'Quote ' + updated.ref + ' accepted', body: updated.customerName + ' accepted the quote.' });
-      return json(res, 200, { quote: updated, state: statePayload() });
+      notify({ module: 'quotes', type: 'quote_accepted', itemId: updated.id, title: 'Quote ' + updated.ref + ' accepted', body: updated.customerName + ' accepted the quote' + (sigName ? ' (signed ' + sigName + ')' : '') + '.' });
+      const invoice = createInvoiceFromQuote(updated, now);
+      return json(res, 200, { quote: updated, invoice, state: statePayload() });
     }
     if (method === 'POST' && action === 'decline') {
       if (quote.status !== 'sent') return json(res, 409, { error: 'Only sent quotes can be declined.' });
@@ -1649,6 +1715,75 @@ function createApp(opts) {
     }
     if (method === 'DELETE' && !action) {
       store.deleteItem('quotes', id);
+      return json(res, 200, { ok: true, state: statePayload() });
+    }
+    return json(res, 404, { error: 'Unknown API route.' });
+  }
+
+  /* ---------- public quote signing (capability link: /api/quote-public/<id>/accept|decline) ---------- */
+
+  async function handleQuotePublic(req, res, method, id, action) {
+    if (method !== 'POST' || !id || (action !== 'accept' && action !== 'decline')) return json(res, 404, { error: 'Unknown API route.' });
+    if (tooManyHits(intakeHits, 'qp:' + clientKey(req), 20, 10 * 60 * 1000)) return json(res, 429, { error: 'Too many requests. Please try again in a few minutes.' });
+    const quote = store.getItem('quotes', id);
+    if (!quote) return json(res, 404, { error: 'Quote not found.' });
+    if (quote.status !== 'sent') return json(res, 409, { error: 'This quote can no longer be ' + (action === 'accept' ? 'accepted' : 'declined') + ' (it is already ' + quote.status + ').' });
+    const body = await readBody(req);
+    const now = Date.now();
+    if (action === 'decline') {
+      const updated = store.updateItem('quotes', id, { status: 'declined', decidedAt: now, followUpAt: null });
+      store.addActivity({ module: 'quotes', type: 'quote_declined', itemId: id, who: updated.customerName, label: updated.ref, via: 'public link' });
+      notify({ module: 'quotes', type: 'quote_declined', itemId: updated.id, title: 'Quote ' + updated.ref + ' declined', body: updated.customerName + ' declined the quote.' });
+      return json(res, 200, { ok: true, quote: updated });
+    }
+    if (tooLong(body.name, 100)) return json(res, 400, { error: 'Name is too long (max 100 characters).' });
+    const name = cleanStr(body.name, 100);
+    if (name.length < 2) return json(res, 400, { error: 'Please type your full name to sign and accept.' });
+    const updated = store.updateItem('quotes', id, { status: 'accepted', decidedAt: now, followUpAt: null, signatureName: name, signatureAt: now });
+    store.addActivity({ module: 'quotes', type: 'quote_accepted', itemId: id, who: updated.customerName, label: updated.ref, via: 'public link', reply: 'Signed: ' + name });
+    notify({ module: 'quotes', type: 'quote_accepted', itemId: updated.id, title: 'Quote ' + updated.ref + ' accepted', body: updated.customerName + ' signed and accepted the quote.' });
+    const invoice = createInvoiceFromQuote(updated, now);
+    return json(res, 200, { ok: true, quote: updated, invoice });
+  }
+
+  /* ---------- service reminders ---------- */
+
+  async function handleReminders(req, res, method, id, action) {
+    if (method === 'POST' && !id) {
+      const body = await readBody(req);
+      if (tooLong(body.customerName, 80)) return json(res, 400, { error: 'Customer name is too long (max 80 characters).' });
+      if (tooLong(body.customerEmail, 120)) return json(res, 400, { error: 'Customer email is too long (max 120 characters).' });
+      if (tooLong(body.note, 300)) return json(res, 400, { error: 'Reminder note is too long (max 300 characters).' });
+      const customerName = cleanStr(body.customerName, 80);
+      const customerEmail = cleanStr(body.customerEmail, 120);
+      if (customerName.length < 1) return json(res, 400, { error: 'Please enter the customer name.' });
+      if (customerEmail && !EMAIL_RE.test(customerEmail)) return json(res, 400, { error: 'Please enter a valid customer email.' });
+      const now = Date.now();
+      let dueAt;
+      if (body.dueAt !== undefined) {
+        dueAt = Number(body.dueAt);
+        if (!Number.isFinite(dueAt) || dueAt < now) return json(res, 400, { error: 'Reminder date must be in the future.' });
+      } else {
+        const monthsRaw = body.months === undefined ? 6 : Number(body.months);
+        const months = Math.round(monthsRaw);
+        if (!Number.isFinite(monthsRaw) || months < 1 || months > 24) return json(res, 400, { error: 'Remind between 1 and 24 months from now.' });
+        dueAt = now + Math.round(months * 30.4375 * 86400000);
+      }
+      const item = { id: newId('m'), customerName, customerEmail, note: cleanStr(body.note, 300), dueAt, createdAt: now, doneAt: null };
+      store.addItem('reminders', item);
+      store.addActivity({ module: 'reminders', type: 'reminder_created', itemId: item.id, who: customerName, label: item.note || 'Service reminder' });
+      return json(res, 201, { reminder: item, state: statePayload() });
+    }
+    if (!id) return json(res, 404, { error: 'Unknown API route.' });
+    const rem = store.getItem('reminders', id);
+    if (!rem) return json(res, 404, { error: 'Reminder not found.' });
+    if (method === 'POST' && action === 'done') {
+      const updated = store.updateItem('reminders', id, { doneAt: Date.now() });
+      store.addActivity({ module: 'reminders', type: 'reminder_done', itemId: id, who: updated.customerName, label: updated.note || 'Service reminder' });
+      return json(res, 200, { reminder: updated, state: statePayload() });
+    }
+    if (method === 'DELETE' && !action) {
+      store.deleteItem('reminders', id);
       return json(res, 200, { ok: true, state: statePayload() });
     }
     return json(res, 404, { error: 'Unknown API route.' });
@@ -1884,7 +2019,7 @@ function createApp(opts) {
 
     const authState = store.getAuth();
     const publicRoutes = new Set(['health', 'auth/status', 'auth/setup', 'auth/login', 'public-info', 'intake', 'book/slots', 'book', 'webhooks/whatsapp', 'webhooks/meta']);
-    const isPublicRoute = publicRoutes.has(route) || route.indexOf('book/ics/') === 0;
+    const isPublicRoute = publicRoutes.has(route) || route.indexOf('book/ics/') === 0 || route.indexOf('quote-public/') === 0;
     const me = currentAuth(req);
     const ctx = storeCtx.getStore();
     const isDemoCtx = Boolean(ctx && ctx.demo);
@@ -1901,6 +2036,9 @@ function createApp(opts) {
       if (ownerOnly && me.role !== 'owner') return json(res, 403, { error: 'Only the owner can do that.' });
       if (adminOnly && me.role === 'staff') return json(res, 403, { error: 'Your role cannot change settings or integrations.' });
     }
+
+    /* ---------- public quote signing (no login: capability link) ---------- */
+    if (resource === 'quote-public') return handleQuotePublic(req, res, method, id, action);
 
     /* ---------- auth ---------- */
     if (method === 'GET' && route === 'auth/status') {
@@ -2501,6 +2639,7 @@ function createApp(opts) {
     if (resource === 'leads') return handleLeads(req, res, method, id, action);
     if (resource === 'quotes') return handleQuotes(req, res, method, id, action);
     if (resource === 'invoices') return handleInvoices(req, res, method, id, action);
+    if (resource === 'reminders') return handleReminders(req, res, method, id, action);
     if (resource === 'documents') return handleDocuments(req, res, method, id, action);
 
     if (resource === 'catalogue') {
@@ -2583,6 +2722,9 @@ function createApp(opts) {
       if (typeof body.instagram === 'string' && body.instagram.trim().length > 60) return json(res, 400, { error: 'Instagram handle is too long.' });
       if (typeof body.facebookPage === 'string' && body.facebookPage.trim().length > 80) return json(res, 400, { error: 'Facebook page name is too long.' });
       if (typeof body.reviewLink === 'string' && body.reviewLink.trim() && !/^https?:\/\/\S+$/i.test(body.reviewLink.trim())) return json(res, 400, { error: 'Review link must start with http:// or https://.' });
+      if (typeof body.paymentLink === 'string' && body.paymentLink.trim() && !/^https?:\/\/\S+$/i.test(body.paymentLink.trim())) return json(res, 400, { error: 'Payment link must start with http:// or https://.' });
+      if (typeof body.paymentLink === 'string' && body.paymentLink.trim().length > 300) return json(res, 400, { error: 'Payment link is too long (max 300 characters).' });
+      if (body.depositPercent !== undefined && (typeof body.depositPercent !== 'number' || !Number.isInteger(body.depositPercent) || body.depositPercent < 0 || body.depositPercent > 100)) return json(res, 400, { error: 'Deposit must be a whole percentage from 0 to 100.' });
       const prevSettings = store.getSettings();
       const patch = sanitizeSettingsPatch(body);
       // Switching provider without pasting a new key: the saved key belongs to the old provider, so clear it.

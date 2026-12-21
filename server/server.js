@@ -1023,7 +1023,16 @@ function createApp(opts) {
 
   async function startGoogleOAuth(req, res, kind) {
     const g = store.getGmail();
-    if (!g.clientId || !g.clientSecret) return json(res, 400, { error: 'Save a Gmail Client ID and Client secret first (Settings -> Connections) - the same Google OAuth client is used for Google Calendar.' });
+    if (!g.clientId || !g.clientSecret) {
+      // A human hitting these links directly gets a friendly page, never a raw JSON error or a broken Google screen.
+      const gbpUnavailable = kind === 'gbp';
+      const title = gbpUnavailable ? 'Google Business Profile isn&rsquo;t available yet' : (kind === 'gcal' ? 'Google Calendar isn&rsquo;t set up yet' : 'Gmail isn&rsquo;t set up yet');
+      const msg = gbpUnavailable
+        ? 'Direct Google Business Profile sync has to be approved by Google first, so there&rsquo;s nothing to connect right now. Reviews still work by pasting them in, or automatically from Google review emails in Gmail.'
+        : 'This connection needs a one-time Google Cloud setup &mdash; it&rsquo;s done for you during onboarding. Head back to LilanHQ &rarr; Admin &rarr; Connections for the steps.';
+      res.writeHead(400, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+      return res.end('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + (gbpUnavailable ? 'Google Business Profile isn\'t available yet' : 'Not set up yet') + ' - LilanHQ</title></head><body style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f3ef;color:#0b1322;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px"><div style="max-width:460px;background:#fff;border:1px solid rgba(15,28,56,.1);border-radius:20px;padding:28px;box-shadow:0 18px 40px -18px rgba(23,48,96,.2)"><h1 style="font-size:21px;margin:0 0 10px">' + title + '</h1><p style="color:#606b82;line-height:1.55;margin:0 0 18px">' + msg + '</p><a href="/app#admin" style="display:inline-block;background:#0b1322;color:#fff;text-decoration:none;font-weight:600;padding:11px 18px;border-radius:999px;font-size:14px">Back to LilanHQ</a></div></body></html>');
+    }
     const reqHost = String(req.headers.host || '');
     let fallbackPort = process.env.PORT || 8899;
     try { const a = server.address(); if (a && a.port) fallbackPort = a.port; } catch (_) {}

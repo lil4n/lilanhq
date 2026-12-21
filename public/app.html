@@ -609,20 +609,7 @@
   /* TOAST */
   .demo-banner { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 200; background: var(--pill); color: var(--pill-ink); font-size: 12.5px; padding: 9px 16px; border-radius: 999px; box-shadow: var(--shadow); display: flex; gap: 5px; align-items: center; white-space: nowrap; max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; }
   .demo-banner a { color: inherit; text-decoration: underline; }
-  .ob-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-  .ob-trades { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 4px; }
-  .ob-trade { text-align: left; border: 1.5px solid var(--line); background: var(--surface-2); border-radius: 14px; padding: 14px 14px; cursor: pointer; font-family: inherit; color: var(--ink); transition: border-color .15s, background .15s; }
-  .ob-trade:hover { border-color: var(--accent); }
-  .ob-trade.on { border-color: var(--accent); background: var(--accent-soft, rgba(37,99,235,.08)); box-shadow: 0 0 0 2px var(--accent-soft, rgba(37,99,235,.18)); }
-  .ob-trade b { display: block; font-size: 14px; margin-bottom: 3px; }
-  .ob-trade span { font-size: 12px; color: var(--muted); line-height: 1.45; display: block; }
-  .ob-days { display: flex; flex-wrap: wrap; gap: 6px; }
-  .ob-day { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--line); border-radius: 999px; padding: 7px 12px; font-size: 12.5px; cursor: pointer; user-select: none; }
-  .ob-day input { accent-color: var(--accent); }
-  .ob-summary { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; background: var(--surface-2); font-size: 13px; line-height: 1.65; }
-  .ob-summary b { color: var(--ink); }
   .offline-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 400; background: #b42318; color: #fff; text-align: center; font-size: 12.5px; font-weight: 600; padding: 6px 10px; }
-  @media (max-width: 560px) { .ob-trades { grid-template-columns: 1fr; } }
   .toast { position: fixed; left: 50%; top: 18px; right: auto; bottom: auto; z-index: 120; background: var(--pill); color: var(--pill-ink); padding: 12px 18px; border-radius: 999px; font-size: 13px; font-weight: 600; box-shadow: var(--shadow); opacity: 0; transform: translate(-50%, -10px); transition: opacity .25s, transform .25s; pointer-events: none; max-width: min(420px, calc(100% - 32px)); text-align: center; }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
   .loading-wrap { display: grid; place-items: center; min-height: 60vh; color: var(--muted); font-size: 14px; }
@@ -1017,8 +1004,6 @@
               <button class="btn btn-ghost btn-sm" type="button" data-preset="plumber">Plumber</button>
               <button class="btn btn-ghost btn-sm" type="button" data-preset="electrician">Electrician</button>
               <button class="btn btn-ghost btn-sm" type="button" data-preset="handyman">Handyman</button>
-              <button class="btn btn-ghost btn-sm" type="button" data-preset="tennis">Tennis coach</button>
-              <button class="btn btn-ghost btn-sm" type="button" id="runWizardBtn">Setup wizard</button>
             </div>
             <h3>Business voice</h3>
             <p class="hint">Included smart replies (and optional AI drafts) across every module follow these details.</p>
@@ -1183,30 +1168,37 @@
 
           <div class="form-card admin-only" data-admin-card="right">
             <h3>Connections &mdash; Gmail</h3>
-            <p class="hint">Connect your Gmail so unread inbox emails land in the Email Replier and approved replies are sent for real. Optional &mdash; paste-in mode works without it.</p>
-            <p class="fine" style="margin:0 0 10px"><b>No tech skills needed:</b> during setup I (LilanHQ) set this up for you &mdash; you don&rsquo;t need to touch the Client ID or secret. The fields below are only if you&rsquo;re connecting Gmail yourself (it&rsquo;s 4 quick steps in Google Cloud, explained at the bottom of this card).</p>
+            <p class="hint">Connect your Gmail so unread inbox emails land in the Email Replier and approved replies are sent for real. Optional &mdash; paste-in mode works without it. <b>No tech skills needed:</b> I set Gmail up for you during onboarding &mdash; you just click <b>Connect Gmail</b> and sign in. The advanced fields are only if you&rsquo;re doing the Google Cloud part yourself.</p>
             <div class="ai-status">
               <span class="status-pill off" id="gmailStatusPill"><i></i><span id="gmailStatusTxt">Not connected</span></span>
               <small id="gmailStatusSub">Paste / forward mode</small>
             </div>
             <div id="gmailSetup">
-              <div class="field">
-                <label class="lbl" for="gmailClientId">Google OAuth Client ID <span style="font-weight:500;color:var(--muted)">(advanced)</span></label>
-                <input class="input" id="gmailClientId" type="text" maxlength="200" placeholder="xxxxx.apps.googleusercontent.com" autocomplete="off" spellcheck="false">
-              </div>
-              <div class="field">
-                <label class="lbl" for="gmailClientSecret">Google OAuth Client secret <span style="font-weight:500;color:var(--muted)">(advanced)</span></label>
-                <input class="input" id="gmailClientSecret" type="password" maxlength="200" placeholder="Leave blank to keep the saved secret" autocomplete="off" spellcheck="false">
-              </div>
-              <div class="field">
-                <label class="lbl" for="gmailRedirectUri">Redirect URI <span style="font-weight:500;color:var(--muted)">(copy this into Google Cloud &rarr; Credentials)</span></label>
-                <input class="input" id="gmailRedirectUri" type="text" maxlength="300" placeholder="http://127.0.0.1:8899/api/connect/gmail/callback" spellcheck="false">
-              </div>
-              <div class="key-row">
-                <button class="btn btn-ghost btn-sm" type="button" id="saveGmailConfigBtn">Save Gmail config</button>
+              <div class="key-row" style="margin:0 0 12px">
                 <a class="btn btn-solid btn-sm" id="gmailConnectBtn" href="/api/connect/gmail/start">Connect Gmail</a>
               </div>
-              <p class="fine"><b>Doing it yourself? 4 steps in Google Cloud:</b> 1) enable the <b>Gmail API</b> &middot; 2) set the OAuth consent screen to <b>Testing</b> and add your own Gmail as a test user &middot; 3) create an OAuth client (Web application) with the Redirect URI above &middot; 4) paste the Client ID and secret here, save, then click Connect Gmail. The client secret and tokens stay on this server and are never sent to the browser.</p>
+              <details class="adv" id="gmailAdvanced">
+                <summary>Advanced &mdash; set up Gmail myself</summary>
+                <div style="margin-top:14px">
+                  <div class="field">
+                    <label class="lbl" for="gmailClientId">Google OAuth Client ID</label>
+                    <input class="input" id="gmailClientId" type="text" maxlength="200" placeholder="xxxxx.apps.googleusercontent.com" autocomplete="off" spellcheck="false">
+                  </div>
+                  <div class="field">
+                    <label class="lbl" for="gmailClientSecret">Google OAuth Client secret</label>
+                    <input class="input" id="gmailClientSecret" type="password" maxlength="200" placeholder="Leave blank to keep the saved secret" autocomplete="off" spellcheck="false">
+                  </div>
+                  <div class="field">
+                    <label class="lbl" for="gmailRedirectUri">Redirect URI <span style="font-weight:500;color:var(--muted)">(copy this into Google Cloud &rarr; Credentials)</span></label>
+                    <input class="input" id="gmailRedirectUri" type="text" maxlength="300" placeholder="http://127.0.0.1:8899/api/connect/gmail/callback" spellcheck="false">
+                  </div>
+                  <div class="key-row" style="margin-top:0">
+                    <button class="btn btn-ghost btn-sm" type="button" id="saveGmailConfigBtn">Save Gmail config</button>
+                    <a class="btn btn-ghost btn-sm" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Open Google Cloud Console <span aria-hidden="true">&#8599;</span></a>
+                  </div>
+                  <p class="fine"><b>Doing it yourself? 4 steps in Google Cloud:</b> 1) enable the <b>Gmail API</b> &middot; 2) set the OAuth consent screen to <b>Testing</b> and add your own Gmail as a test user &middot; 3) create an OAuth client (Web application) with the Redirect URI above &middot; 4) paste the Client ID and secret here, save, then click Connect Gmail. The client secret and tokens stay on this server and are never sent to the browser.</p>
+                </div>
+              </details>
             </div>
             <div id="gmailConnectedBox" hidden>
               <p class="fine" id="gmailConnectedText"></p>
@@ -1296,52 +1288,62 @@
 
           <div class="form-card admin-only" data-admin-card="right">
             <h3>Google Business Profile &mdash; reviews</h3>
-            <p class="hint">Connect the business's Google Business Profile to pull Google reviews in automatically and post approved replies straight to Google. Needs Google to approve Business Profile API access for your Cloud project (enable "My Business Account Management API" + "My Business Business Information API" and request Business Profile API access in Google Cloud).</p>
+            <p class="hint">Reviews work right now by <b>pasting them in</b> or straight from <b>Google review emails in Gmail</b> &mdash; LilanHQ drafts the reply, you approve it, then paste it under the review on Google.</p>
             <div class="ai-status">
               <span class="status-pill off" id="gbpStatusPill"><i></i><span id="gbpStatusTxt">Not connected</span></span>
               <small id="gbpStatusSub">Paste-in / Gmail bridge</small>
             </div>
             <div class="key-row">
-              <a class="btn btn-solid btn-sm" id="gbpConnectBtn" href="/api/connect/gbp/start">Connect Google Business Profile</a>
+              <button class="btn btn-ghost btn-sm" type="button" id="gbpConnectBtn">Connect Google Business Profile</button>
               <button class="btn btn-ghost btn-sm" type="button" id="gbpSyncBtn" hidden>Sync reviews now</button>
               <button class="btn btn-ghost btn-sm" type="button" id="gbpDisconnectBtn" hidden>Disconnect</button>
             </div>
-            <p class="fine" id="gbpNote">No approval needed for the Gmail bridge: Google review notification emails that land in your Gmail are turned into reviews (with drafts) automatically.</p>
+            <p class="fine" id="gbpNote">Direct Google sync isn&rsquo;t available yet &mdash; Google has to approve API access first. No approval needed for the Gmail bridge: Google review notification emails that land in your Gmail are turned into reviews (with drafts) automatically.</p>
           </div>
 
           <div class="form-card admin-only" data-admin-card="right">
             <h3>Alerts &mdash; SMS &amp; phone push</h3>
-            <p class="hint">Get a text or phone notification the second a lead or booking arrives. Optional &mdash; in-app and browser alerts work without it.</p>
+            <p class="hint">Get a phone notification the second a lead or booking arrives. <b>In-app and browser push alerts already work &mdash; no setup.</b> Texts by SMS are optional and use your own Twilio account (paid per text, adult&rsquo;s account).</p>
             <div class="ai-status">
               <span class="status-pill off" id="smsStatusPill"><i></i><span id="smsStatusTxt">SMS not configured</span></span>
               <small id="smsStatusSub">Twilio</small>
             </div>
-            <div class="row-2">
-              <div class="field">
-                <label class="lbl" for="sms-sid">Twilio Account SID</label>
-                <input class="input" id="sms-sid" type="text" maxlength="200" placeholder="ACxxxxxxxx" autocomplete="off" spellcheck="false">
-              </div>
-              <div class="field">
-                <label class="lbl" for="sms-token">Twilio Auth token</label>
-                <input class="input" id="sms-token" type="password" maxlength="200" placeholder="Leave blank to keep saved token" autocomplete="off" spellcheck="false">
-              </div>
+            <div class="key-row" style="margin:0 0 12px">
+              <a class="btn btn-ghost btn-sm" href="https://console.twilio.com/" target="_blank" rel="noopener">Open Twilio Console <span aria-hidden="true">&#8599;</span></a>
+              <a class="btn btn-ghost btn-sm" href="https://console.twilio.com/us1/develop/phone-numbers/manage/incoming" target="_blank" rel="noopener">Get a Twilio number <span aria-hidden="true">&#8599;</span></a>
             </div>
-            <div class="row-2">
-              <div class="field">
-                <label class="lbl" for="sms-from">From number (Twilio)</label>
-                <input class="input" id="sms-from" type="text" maxlength="30" placeholder="+353871234567">
+            <details class="adv" id="smsAdvanced">
+              <summary>Set up SMS alerts (optional) &mdash; 3 easy steps</summary>
+              <div style="margin-top:14px">
+                <p class="fine" style="margin:0 0 12px;text-align:left">1) <b>Open the Twilio Console</b> &mdash; your <b>Account SID</b> and <b>Auth token</b> are on its home page. 2) <b>Get a Twilio number</b> (a trial number is fine). 3) Paste them below, tick the box, click Save, then Send test.</p>
+                <div class="row-2">
+                  <div class="field">
+                    <label class="lbl" for="sms-sid">Twilio Account SID <span style="font-weight:500;color:var(--muted)">(on your Twilio home page)</span></label>
+                    <input class="input" id="sms-sid" type="text" maxlength="200" placeholder="ACxxxxxxxx" autocomplete="off" spellcheck="false">
+                  </div>
+                  <div class="field">
+                    <label class="lbl" for="sms-token">Twilio Auth token <span style="font-weight:500;color:var(--muted)">(click &ldquo;Show&rdquo; next to it)</span></label>
+                    <input class="input" id="sms-token" type="password" maxlength="200" placeholder="Leave blank to keep saved token" autocomplete="off" spellcheck="false">
+                  </div>
+                </div>
+                <div class="row-2">
+                  <div class="field">
+                    <label class="lbl" for="sms-from">Your Twilio number</label>
+                    <input class="input" id="sms-from" type="text" maxlength="30" placeholder="+353871234567">
+                  </div>
+                  <div class="field">
+                    <label class="lbl" for="sms-to">Text alerts to this phone</label>
+                    <input class="input" id="sms-to" type="text" maxlength="30" placeholder="+353871234567">
+                  </div>
+                </div>
+                <label class="chk-row" for="sms-enabled" style="margin-top:0"><input type="checkbox" id="sms-enabled"> <span>Text me when a <b>new lead or booking</b> arrives.</span></label>
+                <div class="key-row" style="margin-top:10px">
+                  <button class="btn btn-ghost btn-sm" type="button" id="saveSmsBtn">Save SMS settings</button>
+                  <button class="btn btn-ghost btn-sm" type="button" id="testSmsBtn">Send test SMS</button>
+                </div>
+                <p class="fine">Uses your own Twilio account (paid per text, needs an adult's account). The auth token stays on this server and is never sent back to the browser.</p>
               </div>
-              <div class="field">
-                <label class="lbl" for="sms-to">Alert my phone</label>
-                <input class="input" id="sms-to" type="text" maxlength="30" placeholder="+353871234567">
-              </div>
-            </div>
-            <label class="chk-row" for="sms-enabled" style="margin-top:0"><input type="checkbox" id="sms-enabled"> <span>Text me when a <b>new lead or booking</b> arrives.</span></label>
-            <div class="key-row" style="margin-top:10px">
-              <button class="btn btn-ghost btn-sm" type="button" id="saveSmsBtn">Save SMS settings</button>
-              <button class="btn btn-ghost btn-sm" type="button" id="testSmsBtn">Send test SMS</button>
-            </div>
-            <p class="fine">Uses your own Twilio account (paid per text, needs an adult's account). The auth token stays on this server and is never sent back to the browser.</p>
+            </details>
             <div class="ws-row">
               <p><b>Phone push alerts:</b> <span id="pushDevicesTxt">0 devices registered</span>. Open the bell drawer &rarr; <b>Enable phone push alerts</b> on each phone or computer. Install this app to your home screen for full-screen mode and alerts when it is closed.</p>
             </div>
@@ -1355,52 +1357,70 @@
 
           <div class="form-card admin-only" data-admin-card="right">
             <h3>Channels &mdash; WhatsApp &amp; socials</h3>
-            <p class="hint">WhatsApp messages can land in Leads automatically through Meta's WhatsApp Cloud API webhook. Instagram and Facebook DMs need Meta app review; until then share your enquiry/booking links or the DM links below.</p>
-            <div class="field">
-              <label class="lbl" for="waWebhookUrl">WhatsApp webhook URL (paste into Meta &rarr; WhatsApp &rarr; Configuration)</label>
-              <input class="input" id="waWebhookUrl" type="text" readonly>
-            </div>
-            <div class="field">
-              <label class="lbl" for="metaWebhookUrl">Instagram &amp; Facebook webhook URL (Meta &rarr; Webhooks &rarr; subscribe to messages)</label>
-              <input class="input" id="metaWebhookUrl" type="text" readonly>
-            </div>
-            <div class="field">
-              <label class="lbl" for="waVerifyToken">Webhook verify token</label>
-              <div class="key-row" style="margin-top:0">
-                <input class="input" id="waVerifyToken" type="text" readonly style="flex:1;min-width:0">
-                <button class="btn btn-ghost btn-sm" type="button" id="copyWaToken">Copy</button>
-              </div>
-            </div>
-            <div class="field">
-              <label class="lbl" for="waAppSecret">WhatsApp App Secret (Meta &rarr; App settings &rarr; Basic &rarr; App secret)</label>
-              <div class="key-row" style="margin-top:0">
-                <input class="input" id="waAppSecret" type="password" maxlength="200" placeholder="Required to accept WhatsApp messages securely" autocomplete="off" spellcheck="false" style="flex:1;min-width:0">
-                <button class="btn btn-ghost btn-sm" type="button" id="saveWaSecret">Save</button>
-              </div>
-              <p class="fine" id="waSecretStatus" style="margin:8px 0 0"></p>
-            </div>
-            <div class="ws-row">
-              <p><b>Quick links</b> customers can tap to message you directly (also shown in Leads &rarr; Enquiry form):</p>
+            <p class="hint"><b>Nothing to set up here for most businesses</b> &mdash; your enquiry form and booking page already catch messages and leads. The quick links below let customers tap straight into WhatsApp, Instagram or Messenger.</p>
+            <div class="ws-row" style="margin-top:0">
+              <p><b>Quick links</b> customers can tap to message you (also shown in Leads &rarr; Enquiry form):</p>
               <div class="key-row" style="margin-top:0">
                 <a class="btn btn-ghost btn-sm" id="waLink" href="#" target="_blank" rel="noopener" hidden>WhatsApp chat link</a>
                 <a class="btn btn-ghost btn-sm" id="igLink" href="#" target="_blank" rel="noopener" hidden>Instagram DM link</a>
                 <a class="btn btn-ghost btn-sm" id="fbLink" href="#" target="_blank" rel="noopener" hidden>Messenger link</a>
               </div>
+              <p class="fine" id="channelsHandlesHint" style="margin:0">Add your phone number, Instagram handle or Facebook page in <b>Settings &rarr; Quote &amp; reminder defaults</b> to show these links.</p>
               <p class="fine" style="margin:0">WhatsApp uses your business phone number; Instagram/Facebook use the handles saved under Quote &amp; reminder defaults.</p>
             </div>
-            <div class="ws-row">
-              <p><b>Outbound webhook</b> &mdash; send every new lead, booking, review and email to Zapier, Make, n8n or your own script as JSON.</p>
-              <div class="field" style="margin-bottom:0">
-                <label class="lbl" for="whUrl">Webhook URL</label>
-                <input class="input" id="whUrl" type="text" maxlength="500" placeholder="https://hooks.zapier.com/..." spellcheck="false">
+            <details class="adv" id="channelsAdvanced">
+              <summary>Advanced &mdash; automatic WhatsApp / Instagram / Facebook messages</summary>
+              <div style="margin-top:14px">
+                <p class="fine" style="margin:0 0 12px;text-align:left">Optional and technical &mdash; needs a free Meta developer app. If you&rsquo;d rather not, skip it: share your enquiry/booking links or the DM links above instead. <b>I can set this up for you &mdash; just message me.</b></p>
+                <div class="key-row" style="margin:0 0 12px">
+                  <a class="btn btn-ghost btn-sm" href="https://developers.facebook.com/apps/" target="_blank" rel="noopener">Open Meta for Developers <span aria-hidden="true">&#8599;</span></a>
+                </div>
+                <div class="field">
+                  <label class="lbl" for="waWebhookUrl">WhatsApp webhook URL <span style="font-weight:500;color:var(--muted)">(paste into Meta &rarr; WhatsApp &rarr; Configuration)</span></label>
+                  <input class="input" id="waWebhookUrl" type="text" readonly>
+                </div>
+                <div class="field">
+                  <label class="lbl" for="metaWebhookUrl">Instagram &amp; Facebook webhook URL <span style="font-weight:500;color:var(--muted)">(Meta &rarr; Webhooks &rarr; subscribe to messages)</span></label>
+                  <input class="input" id="metaWebhookUrl" type="text" readonly>
+                </div>
+                <div class="field">
+                  <label class="lbl" for="waVerifyToken">Webhook verify token</label>
+                  <div class="key-row" style="margin-top:0">
+                    <input class="input" id="waVerifyToken" type="text" readonly style="flex:1;min-width:0">
+                    <button class="btn btn-ghost btn-sm" type="button" id="copyWaToken">Copy</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <label class="lbl" for="waAppSecret">WhatsApp App Secret <span style="font-weight:500;color:var(--muted)">(Meta &rarr; App settings &rarr; Basic &rarr; App secret)</span></label>
+                  <div class="key-row" style="margin-top:0">
+                    <input class="input" id="waAppSecret" type="password" maxlength="200" placeholder="Required to accept WhatsApp messages securely" autocomplete="off" spellcheck="false" style="flex:1;min-width:0">
+                    <button class="btn btn-ghost btn-sm" type="button" id="saveWaSecret">Save</button>
+                  </div>
+                  <p class="fine" id="waSecretStatus" style="margin:8px 0 0"></p>
+                </div>
               </div>
-              <label class="chk-row" for="whEnabled" style="margin:0"><input type="checkbox" id="whEnabled"> <span>POST JSON on every new notification</span></label>
-              <div class="key-row" style="margin-top:0">
-                <button class="btn btn-ghost btn-sm" type="button" id="saveWhBtn">Save webhook</button>
-                <button class="btn btn-ghost btn-sm" type="button" id="testWhBtn">Send test</button>
+            </details>
+            <details class="adv" id="webhookAdvanced" style="margin-top:14px">
+              <summary>Advanced &mdash; send leads to Zapier, Make or n8n (optional)</summary>
+              <div style="margin-top:14px">
+                <p class="fine" style="margin:0 0 12px;text-align:left">Optional &mdash; sends every new lead, booking, review and email as JSON to an automation tool or your own script. Don&rsquo;t use one? Skip this.</p>
+                <div class="key-row" style="margin:0 0 12px">
+                  <a class="btn btn-ghost btn-sm" href="https://zapier.com/apps/webhook/integrations" target="_blank" rel="noopener">Open Zapier Webhooks <span aria-hidden="true">&#8599;</span></a>
+                  <a class="btn btn-ghost btn-sm" href="https://www.make.com/en/integrations/webhook" target="_blank" rel="noopener">Open Make <span aria-hidden="true">&#8599;</span></a>
+                  <a class="btn btn-ghost btn-sm" href="https://n8n.io/" target="_blank" rel="noopener">Open n8n <span aria-hidden="true">&#8599;</span></a>
+                </div>
+                <div class="field" style="margin-bottom:0">
+                  <label class="lbl" for="whUrl">Webhook URL <span style="font-weight:500;color:var(--muted)">(paste the URL your automation tool gives you)</span></label>
+                  <input class="input" id="whUrl" type="text" maxlength="500" placeholder="https://hooks.zapier.com/..." spellcheck="false">
+                </div>
+                <label class="chk-row" for="whEnabled" style="margin:0"><input type="checkbox" id="whEnabled"> <span>POST JSON on every new notification</span></label>
+                <div class="key-row" style="margin-top:0">
+                  <button class="btn btn-ghost btn-sm" type="button" id="saveWhBtn">Save webhook</button>
+                  <button class="btn btn-ghost btn-sm" type="button" id="testWhBtn">Send test</button>
+                </div>
+                <p class="fine" id="whStatus" style="margin:0"></p>
               </div>
-              <p class="fine" id="whStatus" style="margin:0"></p>
-            </div>
+            </details>
           </div>
 
           <div class="form-card admin-only">
@@ -1825,17 +1845,14 @@
   </div>
 </div>
 
-<!-- SETUP WIZARD -->
-<div class="modal-backdrop" id="onboardModal" role="dialog" aria-modal="true" aria-labelledby="onboardTitle">
-  <div class="modal modal-lg">
-    <div class="ob-top"><span class="badge2 st-blue" id="onboardStepBadge">Step 1 of 5</span><button class="btn btn-quiet btn-sm" type="button" id="onboardSkip">Skip for now</button></div>
-    <h3 id="onboardTitle">Welcome to LilanHQ</h3>
-    <p class="hint" id="onboardSub">Let&rsquo;s set up your business in about a minute. You can change any of this later in Settings.</p>
-    <div id="onboardBody"></div>
+<!-- CONNECTION NOTICE -->
+<div class="modal-backdrop" id="connNoticeModal" role="dialog" aria-modal="true" aria-labelledby="connNoticeTitle">
+  <div class="modal">
+    <h3 id="connNoticeTitle">Not available yet</h3>
+    <p class="hint" id="connNoticeBody"></p>
     <div class="modal-actions">
-      <button class="btn btn-ghost btn-sm" type="button" id="onboardBack" hidden>Back</button>
       <span class="spacer"></span>
-      <button class="btn btn-solid btn-sm" type="button" id="onboardNext">Next</button>
+      <button class="btn btn-solid btn-sm" type="button" id="connNoticeClose">Got it</button>
     </div>
   </div>
 </div>
@@ -4606,9 +4623,9 @@
     if (setup && box) { setup.hidden = !!g.connected; box.hidden = !g.connected; }
     var conn = $('#gmailConnectBtn');
     if (conn) {
-      conn.style.opacity = g.configured ? '' : '.45';
-      conn.style.pointerEvents = g.configured ? '' : 'none';
-      conn.title = g.configured ? 'Connect your Gmail account' : 'Save Client ID and secret first';
+      conn.style.opacity = '';
+      conn.style.pointerEvents = '';
+      conn.title = g.configured ? 'Connect your Gmail account' : 'Gmail not set up yet - click to see how';
     }
     var ctext = $('#gmailConnectedText');
     var autoSync = !(state.settings && state.settings.gmailAutoSync === false);
@@ -4840,6 +4857,7 @@
     var wa = $('#waLink'); if (wa) { if (phoneDigits.length >= 8) { wa.href = 'https://wa.me/' + phoneDigits + '?text=' + encodeURIComponent('Hi ' + (s.businessName || '') + ', I have a question'); wa.hidden = false; } else wa.hidden = true; }
     var ig = $('#igLink'); if (ig) { if (handle) { ig.href = 'https://ig.me/m/' + encodeURIComponent(handle); ig.hidden = false; } else ig.hidden = true; }
     var fb = $('#fbLink'); if (fb) { if (page) { fb.href = 'https://m.me/' + encodeURIComponent(page); fb.hidden = false; } else fb.hidden = true; }
+    var hh = $('#channelsHandlesHint'); if (hh) hh.hidden = !!(phoneDigits.length >= 8 || handle || page);
     var wh = state.webhook || {};
     var wu = $('#whUrl'); if (wu && document.activeElement !== wu) wu.value = wh.url || '';
     var we = $('#whEnabled'); if (we) we.checked = !!wh.enabled;
@@ -5499,6 +5517,14 @@
         strip.innerHTML = '<span class="badge2 st-green">Google Calendar connected</span><span><b>' + esc(g.email || 'Connected') + '.</b> New bookings are added to your Google Calendar automatically, and Google events show here read-only.' + (g.lastError ? ' <b>Last error:</b> ' + esc(g.lastError) : '') + ' <button class="btn btn-ghost btn-sm" type="button" id="gcalDisconnectBtn" style="margin-left:8px">Disconnect</button></span>';
       } else if (g.configured) {
         strip.innerHTML = '<span class="badge2 st-blue">Google Calendar not connected</span><span>Connect to push bookings to Google Calendar and see Google events here. <a class="btn btn-solid btn-sm" id="gcalConnectBtn" href="/api/connect/gcal/start" style="margin-left:8px">Connect Google Calendar</a></span>';
+        var gcc = $('#gcalConnectBtn');
+        if (gcc) gcc.addEventListener('click', function (ev) {
+          if (!(state.gmail && state.gmail.configured)) {
+            ev.preventDefault();
+            showConnNotice('Google Calendar isn&rsquo;t set up yet',
+              'Google Calendar uses the same Google sign-in as Gmail, so once Gmail is set up (I do that for you during onboarding) Calendar connects with one click.');
+          }
+        });
       } else {
         strip.innerHTML = '<span class="badge2 st-amber">Local calendar</span><span>Bookings and appointments show here. To sync with Google Calendar, connect Gmail first in Settings (the same Google OAuth client is used) and then connect Google Calendar.</span>';
       }
@@ -5767,10 +5793,18 @@
   }
 
   function closeAllModals() {
-    ['addModal', 'emailModal', 'leadModal', 'leadFormModal', 'apptModal', 'quoteModal', 'invoiceModal', 'priceModal', 'docModal', 'missedModal'].forEach(function (id) {
+    ['addModal', 'emailModal', 'leadModal', 'leadFormModal', 'apptModal', 'quoteModal', 'invoiceModal', 'priceModal', 'docModal', 'missedModal', 'connNoticeModal'].forEach(function (id) {
       var m = document.getElementById(id);
       if (m) m.classList.remove('open');
     });
+  }
+
+  function showConnNotice(title, bodyHtml) {
+    var m = $('#connNoticeModal'); var t = $('#connNoticeTitle'); var b = $('#connNoticeBody');
+    if (!m) return;
+    if (t) t.innerHTML = title;
+    if (b) b.innerHTML = bodyHtml;
+    m.classList.add('open');
   }
 
   /* ---------- INSTALL PROMPT + OFFLINE ---------- */
@@ -5828,10 +5862,23 @@
     $('#missedCallBtn').addEventListener('click', openMissedModal);
     $('#missedForm').addEventListener('submit', onMissedSubmit);
     $('#missedCancel').addEventListener('click', function () { $('#missedModal').classList.remove('open'); });
-    $('#runWizardBtn').addEventListener('click', openOnboarding);
-    $('#onboardNext').addEventListener('click', onOnboardNext);
-    $('#onboardBack').addEventListener('click', onOnboardBack);
-    $('#onboardSkip').addEventListener('click', onOnboardSkip);
+    var cnClose = $('#connNoticeClose'); if (cnClose) cnClose.addEventListener('click', function () { $('#connNoticeModal').classList.remove('open'); });
+    var cnModal = $('#connNoticeModal'); if (cnModal) cnModal.addEventListener('click', function (ev) { if (ev.target === cnModal) cnModal.classList.remove('open'); });
+    var gbpConn = $('#gbpConnectBtn');
+    if (gbpConn) gbpConn.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      if (state.gbp && state.gbp.connected) return;
+      showConnNotice('Google Business Profile isn&rsquo;t available yet',
+        'Direct sync has to be approved by Google first, so connecting right now won&rsquo;t work &mdash; that&rsquo;s why I&rsquo;ve stopped it.<br><br>Reviews still work great without it: <b>paste a review in</b> (Add review), or let <b>Google review emails in your Gmail</b> turn into reviews with a draft automatically. Approve the reply, copy it from History and paste it under the review on Google.');
+    });
+    var gmailConn = $('#gmailConnectBtn');
+    if (gmailConn) gmailConn.addEventListener('click', function (ev) {
+      if (!(state.gmail && state.gmail.configured)) {
+        ev.preventDefault();
+        showConnNotice('Gmail isn&rsquo;t set up yet',
+          'Gmail needs a one-time Google Cloud setup that I do for you during onboarding.<br><br>Doing it yourself? Open <b>Advanced &mdash; set up Gmail myself</b> on the Gmail card, follow the 4 steps and paste your Client ID and secret.');
+      }
+    });
     $('#leadFormBtn').addEventListener('click', openLeadFormModal);
     $('#leadFormClose').addEventListener('click', closeAllModals);
     $('#markSharedBtn').addEventListener('click', async function () {
@@ -6033,240 +6080,6 @@
     });
   }
 
-  /* ---------- SETUP WIZARD ---------- */
-  var OB_PRESETS = {
-    plumber: {
-      label: 'Plumber', name: 'Riverstone Plumbing & Heating', phone: '01 555 0187', email: 'hello@riverstoneplumbing.example', address: '4 Mill Lane, Dublin',
-      signature: 'The Riverstone Team',
-      rules: 'Never promise a fixed price before seeing the job. For 1-2 star reviews, apologise and invite the customer to call us. Keep replies under 60 words. Always mention that we are fully insured and offer emergency call-outs.',
-      reviewLink: 'https://g.page/r/riverstone-plumbing/review',
-      services: 'Call-out & diagnosis | 60\nBoiler service | 90\nLeak repair (from) | 120\nTap replacement | 85\nRadiator install (from) | 240\nDrain unblock | 110\nThermostat fitting | 130\nEmergency call-out (evening) | 150'
-    },
-    electrician: {
-      label: 'Electrician', name: 'Northside Electrical', phone: '01 555 0144', email: 'hello@northsideelectrical.example', address: '18 Northside Road, Dublin',
-      signature: 'The Northside Electrical Team',
-      rules: 'Never give a price for rewiring without a site visit. For 1-2 star reviews, apologise and invite the customer to call us. Keep replies under 60 words. Mention that we are registered and fully insured.',
-      reviewLink: '',
-      services: 'Call-out & inspection | 70\nSocket replacement | 65\nLight fitting install | 75\nFuse board upgrade (from) | 450\nEV charger install (from) | 520\nSmoke alarm fitting | 60\nOutdoor light install | 110\nEmergency call-out (evening) | 160'
-    },
-    handyman: {
-      label: 'Handyman', name: 'Fixwell Handyman Services', phone: '01 555 0166', email: 'hello@fixwell.example', address: '7 Bridge Street, Dublin',
-      signature: 'The Fixwell Team',
-      rules: 'Never promise a fixed price before seeing the job. For 1-2 star reviews, apologise and invite the customer to call us. Keep replies under 60 words. Offer a half-day rate for bigger jobs.',
-      reviewLink: '',
-      services: 'Small job call-out (first hour) | 55\nShelf / picture hanging | 45\nFlat-pack furniture assembly | 60\nDoor lock replacement | 85\nCurtain rail fitting | 50\nFence panel repair | 120\nHalf-day rate (4 hours) | 180\nFull-day rate (8 hours) | 320'
-    },
-    tennis: {
-      label: 'Tennis coach', name: 'Tennis Lilan', phone: '+34 600 555 142', email: 'hello@tennislilan.example', address: 'Av. del Tenis 12, Mallorca',
-      signature: 'Coach Lilan',
-      rules: 'Never promise a court booking before confirming availability. For 1-2 star reviews, apologise and invite the player to call or message us. Keep replies under 60 words. Mention that we coach all levels and keep junior groups to 4 players max.',
-      reviewLink: 'https://g.page/r/tennis-lilan/review',
-      services: '1-to-1 lesson (60 min) | 50\n5-lesson pack | 225\nJunior group session (max 4) | 18\nMatch-play coaching | 60\nRacket stringing | 25\nVideo analysis | 40\nServe clinic | 35\nHitting session (45 min) | 30'
-    }
-  };
-  var OB_DAYS = [['1', 'Mon'], ['2', 'Tue'], ['3', 'Wed'], ['4', 'Thu'], ['5', 'Fri'], ['6', 'Sat'], ['0', 'Sun']];
-  var onboard = null;
-
-  function openOnboarding() {
-    var s = state.settings || {};
-    var isSeed = !s.businessName || s.businessName === 'Harbour Dental Studio';
-    var cat = (state.catalogue || []).map(function (c) { return c.name + ' | ' + c.price; }).join('\n');
-    onboard = {
-      step: 1, trade: '', wasFresh: s.onboardingDone === false,
-      name: isSeed ? '' : (s.businessName || ''),
-      phone: isSeed ? '' : (s.phone || ''),
-      email: isSeed ? '' : (s.businessEmail || ''),
-      address: isSeed ? '' : (s.address || ''),
-      services: isSeed ? '' : cat,
-      reviewLink: s.reviewLink || '',
-      start: s.bookingStart || '09:00', end: s.bookingEnd || '17:00',
-      slot: Number(s.bookingSlotMinutes) || 60,
-      days: String(s.bookingDays || '1,2,3,4,5').split(',').map(function (x) { return x.trim(); }).filter(Boolean)
-    };
-    renderOnboard();
-    var m = $('#onboardModal'); if (m) m.classList.add('open');
-  }
-
-  function parseObServices(text) {
-    var out = [];
-    var lines = String(text || '').split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
-    for (var i = 0; i < lines.length; i++) {
-      var parts = lines[i].split('|');
-      if (parts.length < 2) return { bad: true };
-      var nm = parts[0].trim();
-      var price = parseFloat(String(parts[1]).replace(/[^\d.,-]/g, '').replace(',', '.'));
-      if (!nm || !isFinite(price) || price < 0) return { bad: true };
-      out.push({ name: nm.slice(0, 80), price: Math.round(price * 100) / 100 });
-    }
-    return out;
-  }
-
-  function readOnboardStep() {
-    if (!onboard) return;
-    if (onboard.step === 2) {
-      onboard.name = ($('#obName') ? $('#obName').value : '').trim();
-      onboard.phone = ($('#obPhone') ? $('#obPhone').value : '').trim();
-      onboard.email = ($('#obEmail') ? $('#obEmail').value : '').trim();
-      onboard.address = ($('#obAddress') ? $('#obAddress').value : '').trim();
-    } else if (onboard.step === 3) {
-      onboard.services = $('#obServices') ? $('#obServices').value : '';
-    } else if (onboard.step === 4) {
-      onboard.reviewLink = $('#obReviewLink') ? $('#obReviewLink').value.trim() : '';
-      onboard.start = $('#obStart') ? $('#obStart').value : '09:00';
-      onboard.end = $('#obEnd') ? $('#obEnd').value : '17:00';
-      onboard.slot = parseInt($('#obSlot') ? $('#obSlot').value : '60', 10) || 60;
-      onboard.days = [];
-      $all('#onboardBody input[data-day]').forEach(function (cb) { if (cb.checked) onboard.days.push(cb.getAttribute('data-day')); });
-    }
-  }
-
-  function pickObTrade(trade) {
-    readOnboardStep();
-    onboard.trade = trade;
-    var p = OB_PRESETS[trade];
-    if (p) {
-      onboard.name = p.name; onboard.phone = p.phone; onboard.email = p.email; onboard.address = p.address;
-      onboard.services = p.services; onboard.reviewLink = p.reviewLink;
-    } else if (trade === 'other') {
-      if (onboard.name === 'Harbour Dental Studio') onboard.name = '';
-      if (onboard.services === (state.catalogue || []).map(function (c) { return c.name + ' | ' + c.price; }).join('\n')) onboard.services = '';
-    }
-    renderOnboard();
-  }
-
-  function renderOnboard() {
-    if (!onboard) return;
-    var body = $('#onboardBody'); if (!body) return;
-    var step = onboard.step;
-    var titles = ['', 'What kind of business is this?', 'Your business details', 'Services and prices', 'Reviews and booking', 'You&rsquo;re all set'];
-    var subs = ['', 'Pick the closest match and we&rsquo;ll fill in a starter voice, rules and price list for you. You can change everything afterwards.',
-      'These details appear in your replies, quotes and booking page.', 'One service per line, with the price after a vertical bar (|). Leave blank to add them later.',
-      'Your Google review link goes into review requests. Booking hours control what customers can pick on your booking page.', 'Here&rsquo;s what we saved. Everything can be changed later in Settings or Admin.'];
-    var badge = $('#onboardStepBadge'); if (badge) badge.textContent = step === 5 ? 'Done' : ('Step ' + step + ' of 5');
-    var t = $('#onboardTitle'); if (t) t.innerHTML = titles[step];
-    var sub = $('#onboardSub'); if (sub) { sub.innerHTML = subs[step]; sub.hidden = step === 5; }
-    var back = $('#onboardBack'); if (back) back.hidden = (step === 1 || step === 5);
-    var next = $('#onboardNext'); if (next) next.textContent = step === 4 ? 'Finish setup' : (step === 5 ? 'Open dashboard' : 'Next');
-    var skip = $('#onboardSkip'); if (skip) skip.hidden = (step === 5);
-    var html = '';
-    if (step === 1) {
-      var opts = [['plumber', 'Plumber', 'Call-outs, boilers, leaks, radiators &mdash; voice, rules and price list filled in.'],
-        ['electrician', 'Electrician', 'Sockets, fuse boards, EV chargers &mdash; voice, rules and price list filled in.'],
-        ['handyman', 'Handyman', 'Flat-pack, locks, shelves, repairs &mdash; voice, rules and price list filled in.'],
-        ['tennis', 'Tennis coach', 'Lessons, packs, junior groups, stringing &mdash; voice, rules and price list filled in.'],
-        ['other', 'Something else', 'Salon, clinic, tutor, cleaner, shop&hellip; start with a blank price list.']];
-      html = '<div class="ob-trades">' + opts.map(function (o) {
-        return '<button class="ob-trade' + (onboard.trade === o[0] ? ' on' : '') + '" type="button" data-trade="' + o[0] + '"><b>' + o[1] + '</b><span>' + o[2] + '</span></button>';
-      }).join('') + '</div>';
-    } else if (step === 2) {
-      html = '<div class="field"><label class="lbl" for="obName">Business name</label><input class="input" id="obName" type="text" maxlength="80" value="' + esc(onboard.name) + '" placeholder="e.g. Riverstone Plumbing"></div>' +
-        '<div class="row-2"><div class="field"><label class="lbl" for="obPhone">Phone</label><input class="input" id="obPhone" type="text" maxlength="40" value="' + esc(onboard.phone) + '" placeholder="e.g. 01 555 0187"></div>' +
-        '<div class="field"><label class="lbl" for="obEmail">Business email (optional)</label><input class="input" id="obEmail" type="email" maxlength="120" value="' + esc(onboard.email) + '" placeholder="hello@yourbusiness.com"></div></div>' +
-        '<div class="field"><label class="lbl" for="obAddress">Address / service area (optional)</label><input class="input" id="obAddress" type="text" maxlength="160" value="' + esc(onboard.address) + '" placeholder="e.g. 4 Mill Lane, Dublin"></div>';
-    } else if (step === 3) {
-      html = '<div class="field"><label class="lbl" for="obServices">Services and prices</label><textarea class="input" id="obServices" rows="9" style="min-height:200px;font-family:var(--mono);font-size:12.5px" placeholder="Boiler service | 90&#10;Leak repair (from) | 120">' + esc(onboard.services) + '</textarea></div>' +
-        '<p class="fine">Example: <b>Boiler service | 90</b> &mdash; you can add or delete services any time under Quotes &rarr; Price list.</p>';
-    } else if (step === 4) {
-      html = '<div class="field"><label class="lbl" for="obReviewLink">Google review link (optional)</label><input class="input" id="obReviewLink" type="url" maxlength="300" value="' + esc(onboard.reviewLink) + '" placeholder="https://g.page/r/.../review"></div>' +
-        '<div class="grid-3"><div class="field"><label class="lbl" for="obStart">Booking opens</label><input class="input" id="obStart" type="time" value="' + esc(onboard.start) + '"></div>' +
-        '<div class="field"><label class="lbl" for="obEnd">Booking closes</label><input class="input" id="obEnd" type="time" value="' + esc(onboard.end) + '"></div>' +
-        '<div class="field"><label class="lbl" for="obSlot">Slot length</label><select class="input" id="obSlot">' + [15, 30, 45, 60, 90, 120].map(function (m) { return '<option value="' + m + '"' + (Number(onboard.slot) === m ? ' selected' : '') + '>' + m + ' minutes</option>'; }).join('') + '</select></div></div>' +
-        '<div class="field"><label class="lbl">Days customers can book</label><div class="ob-days">' + OB_DAYS.map(function (d) {
-          return '<label class="ob-day"><input type="checkbox" data-day="' + d[0] + '"' + (onboard.days.indexOf(d[0]) > -1 ? ' checked' : '') + '> ' + d[1] + '</label>';
-        }).join('') + '</div></div>';
-    } else if (step === 5) {
-      var n = parseObServices(onboard.services);
-      var count = n.bad ? 0 : n.length;
-      html = '<div class="ob-summary">' +
-        '<div><b>' + esc(onboard.name) + '</b>' + (onboard.phone ? ' &middot; ' + esc(onboard.phone) : '') + '</div>' +
-        (onboard.email ? '<div>' + esc(onboard.email) + '</div>' : '') +
-        '<div>' + count + ' service' + (count === 1 ? '' : 's') + ' in your price list' + (count ? ' (from ' + money(n[0].price, (state.settings && state.settings.currency) || 'EUR') + ')' : '') + '</div>' +
-        '<div>Booking hours: ' + esc(onboard.start) + '&ndash;' + esc(onboard.end) + ', ' + onboard.slot + '-minute slots</div>' +
-        '<div>Review link: ' + (onboard.reviewLink ? 'set' : 'not set yet &mdash; add it in Settings when you have it') + '</div>' +
-        '</div><p class="fine" style="margin-top:12px">Next steps: open the <b>Today</b> tab for your queue, or connect Gmail / Google Calendar under <b>Admin</b>.</p>';
-    }
-    body.innerHTML = html;
-    $all('.ob-trade', body).forEach(function (b) { b.addEventListener('click', function () { pickObTrade(b.getAttribute('data-trade')); }); });
-  }
-
-  async function saveOnboarding() {
-    var btn = $('#onboardNext'); if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
-    try {
-      var p = OB_PRESETS[onboard.trade];
-      if (onboard.wasFresh && p) {
-        // Brand-new install: replace the seed sample inbox with samples for the chosen trade.
-        var pre = await api('/api/settings/preset', { method: 'POST', body: { trade: onboard.trade, resetSamples: true } });
-        state = pre.state;
-      } else if (onboard.wasFresh && onboard.trade === 'other') {
-        // Brand-new install with no trade preset: start with an empty workspace instead of unrelated samples.
-        var clr = await api('/api/workspace/clear', { method: 'POST', body: {} });
-        state = clr.state;
-      }
-      var patch = {
-        onboardingDone: true, businessName: onboard.name, phone: onboard.phone, businessEmail: onboard.email, address: onboard.address,
-        reviewLink: onboard.reviewLink || '', bookingStart: onboard.start, bookingEnd: onboard.end,
-        bookingSlotMinutes: onboard.slot, bookingDays: (onboard.days.length ? onboard.days : ['1', '2', '3', '4', '5']).join(',')
-      };
-      if (p) { patch.signature = p.signature; patch.rules = p.rules; }
-      var res = await api('/api/settings', { method: 'PUT', body: patch });
-      state = res.state;
-      var items = parseObServices(onboard.services);
-      if (!items.bad) {
-        var res2 = await api('/api/catalogue', { method: 'PUT', body: { items: items } });
-        state = res2.state;
-      }
-      applyAccent(state.settings && state.settings.accent);
-      renderAll();
-      if (typeof fillSettings === 'function') fillSettings();
-      return true;
-    } catch (e) { toast(e.message); return false; }
-    finally { if (btn) btn.disabled = false; }
-  }
-
-  async function onOnboardNext() {
-    if (!onboard) return;
-    readOnboardStep();
-    if (onboard.step === 5) { $('#onboardModal').classList.remove('open'); return; }
-    if (onboard.step === 1 && !onboard.trade) { toast('Pick the closest option to get started.'); return; }
-    if (onboard.step === 2) {
-      if (!onboard.name) { toast('Please enter your business name.'); $('#obName').focus(); return; }
-      if (onboard.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(onboard.email)) { toast('Please enter a valid business email (or leave it blank).'); $('#obEmail').focus(); return; }
-    }
-    if (onboard.step === 3) {
-      var items = parseObServices(onboard.services);
-      if (items.bad) { toast('Each line should look like: Service name | 90'); return; }
-      if (items.length > 40) { toast('Please keep it to 40 services or fewer.'); return; }
-    }
-    if (onboard.step === 4) {
-      if (onboard.reviewLink && !/^https?:\/\/\S+$/i.test(onboard.reviewLink)) { toast('Review link must start with http:// or https:// (or leave it blank).'); $('#obReviewLink').focus(); return; }
-      if (!onboard.days.length) { toast('Pick at least one booking day.'); return; }
-      if (onboard.end <= onboard.start) { toast('Booking close time must be after open time.'); return; }
-      var ok = await saveOnboarding();
-      if (!ok) return;
-      onboard.step = 5;
-      renderOnboard();
-      return;
-    }
-    onboard.step = Math.min(5, onboard.step + 1);
-    renderOnboard();
-  }
-
-  function onOnboardBack() {
-    if (!onboard) return;
-    readOnboardStep();
-    onboard.step = Math.max(1, onboard.step - 1);
-    renderOnboard();
-  }
-
-  async function onOnboardSkip() {
-    try {
-      var res = await api('/api/settings', { method: 'PUT', body: { onboardingDone: true } });
-      state = res.state;
-    } catch (_) {}
-    var m = $('#onboardModal'); if (m) m.classList.remove('open');
-    toast('You can run the setup wizard any time from Settings');
-  }
-
   async function init() {
     try {
       var res = await api('/api/state');
@@ -6290,7 +6103,6 @@
       moveAdminCards();
       renderAll();
       applyTabVisibility();
-      if (!DEMO_MODE && state.settings && state.settings.onboardingDone === false) openOnboarding();
       var realtime = startRealtime();
       setInterval(pollNotifications, realtime ? 60000 : 15000);
       if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js').catch(function () {}); }

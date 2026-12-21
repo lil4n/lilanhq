@@ -3018,3 +3018,36 @@ test('Round 14: /apply is a 3-field short form (name, business, WhatsApp or emai
     assert.ok(legacyLead, 'legacy payload still creates a lead with trade');
   });
 });
+
+test('Round 15: simpler Admin connections - 3 trade presets only, no setup wizard, friendly GBP/Google popups and direct links for Twilio / Meta / webhooks', async () => {
+  const appSrc = fs.readFileSync(new URL('../public/app.html', import.meta.url), 'utf8');
+  // Quick-fill presets: only the 3 trades; tennis preset + setup wizard are gone from the UI
+  assert.ok(appSrc.includes('data-preset="plumber"') && appSrc.includes('data-preset="electrician"') && appSrc.includes('data-preset="handyman"'));
+  assert.ok(!appSrc.includes('data-preset="tennis"'), 'no tennis coach quick-fill button');
+  assert.ok(!appSrc.includes('runWizardBtn'), 'no setup wizard button');
+  assert.ok(!appSrc.includes('onboardModal') && !appSrc.includes('Setup wizard'), 'setup wizard removed');
+  assert.ok(!appSrc.includes('openOnboarding'), 'no wizard trigger left');
+  // Google Business Profile: no more redirect to the broken Google screen - click shows a friendly popup
+  assert.ok(!/<a[^>]+id="gbpConnectBtn"[^>]+href="\/api\/connect\/gbp\/start"/.test(appSrc), 'GBP button is no longer a link to Google');
+  assert.ok(/<button[^>]+id="gbpConnectBtn"[^>]*>/.test(appSrc), 'GBP button is a plain button');
+  assert.ok(appSrc.includes('connNoticeModal') && appSrc.includes('showConnNotice') && appSrc.includes("Google Business Profile isn&rsquo;t available yet"));
+  // Easier connections: direct links + collapsed advanced sections
+  for (const link of ['https://console.twilio.com/', 'https://console.twilio.com/us1/develop/phone-numbers/manage/incoming', 'https://developers.facebook.com/apps/', 'https://zapier.com/apps/webhook/integrations', 'https://console.cloud.google.com/apis/credentials']) {
+    assert.ok(appSrc.includes(link), 'direct link present: ' + link);
+  }
+  for (const id of ['gmailAdvanced', 'smsAdvanced', 'channelsAdvanced', 'webhookAdvanced']) assert.ok(appSrc.includes('id="' + id + '"'), 'advanced section ' + id + ' present');
+  // Direct visits to the Google connect links without setup get a friendly page, not raw JSON / a weird screen
+  await withServer(async (base) => {
+    const gbp = await fetch(base + '/api/connect/gbp/start', { redirect: 'manual' });
+    assert.equal(gbp.status, 400);
+    assert.match(gbp.headers.get('content-type') || '', /text\/html/);
+    const gbpHtml = await gbp.text();
+    assert.match(gbpHtml, /Google Business Profile/);
+    assert.match(gbpHtml, /Back to LilanHQ/);
+    assert.equal(gbp.headers.get('location'), null, 'not a redirect to Google');
+    const gcal = await fetch(base + '/api/connect/gcal/start', { redirect: 'manual' });
+    assert.equal(gcal.status, 400);
+    assert.match(gcal.headers.get('content-type') || '', /text\/html/);
+    assert.match(await gcal.text(), /Back to LilanHQ/);
+  });
+});

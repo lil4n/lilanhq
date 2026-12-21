@@ -439,6 +439,15 @@ function createStore(dataDir) {
     return item;
   }
 
+  function updateCatalogueItem(id, patch) {
+    const item = state.catalogue.find((c) => c.id === id);
+    if (!item) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) item.name = patch.name.trim().slice(0, 80);
+    if (typeof patch.price === 'number' && Number.isFinite(patch.price)) item.price = Math.max(0, Math.round(patch.price * 100) / 100);
+    save();
+    return item;
+  }
+
   function deleteCatalogueItem(id) {
     const before = state.catalogue.length;
     state.catalogue = state.catalogue.filter((c) => c.id !== id);
@@ -744,7 +753,7 @@ function createStore(dataDir) {
   return {
     publicSettings, getSettings, getActivity, getCatalogue,
     getCollection, getItem, addItem, updateItem, deleteItem,
-    addCatalogueItem, deleteCatalogueItem, replaceCatalogue, nextQuoteRef, nextInvoiceRef,
+    addCatalogueItem, updateCatalogueItem, deleteCatalogueItem, replaceCatalogue, nextQuoteRef, nextInvoiceRef,
     addNotification, getNotifications, markNotificationsRead,
     applyPreset,
     getGmail, updateGmail,

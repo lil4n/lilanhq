@@ -147,6 +147,62 @@ const HANDYMAN = {
   }
 };
 
-const PRESETS = { plumber: PLUMBER, electrician: ELECTRICIAN, handyman: HANDYMAN };
+const TENNIS = {
+  label: 'Tennis coach',
+  settings: {
+    businessName: 'Tennis Lilan',
+    phone: '+34 600 555 142',
+    businessEmail: 'hello@tennislilan.example',
+    address: 'Av. del Tenis 12, Mallorca',
+    tone: 'friendly',
+    signature: 'Coach Lilan',
+    rules: 'Never promise a court booking before confirming availability. For 1-2 star reviews, apologise and invite the player to call or message us. Keep replies under 60 words. Mention that we coach all levels and keep junior groups to 4 players max.',
+    reviewLink: 'https://g.page/r/tennis-lilan/review'
+  },
+  catalogue: [
+    { name: '1-to-1 lesson (60 min)', price: 50 },
+    { name: '5-lesson pack', price: 225 },
+    { name: 'Junior group session (max 4)', price: 18 },
+    { name: 'Match-play coaching', price: 60 },
+    { name: 'Racket stringing', price: 25 },
+    { name: 'Video analysis', price: 40 },
+    { name: 'Serve clinic', price: 35 },
+    { name: 'Hitting session (45 min)', price: 30 }
+  ],
+  samples: {
+    reviews: [
+      { author: 'Elena Ruiz', rating: 5, text: 'My one-handed backhand finally feels natural after three lessons. Clear drills, great energy and every session has a plan.' },
+      { author: 'Pablo Mendez', rating: 5, text: 'My son joined the junior group and loves it. Small group, lots of hits and the games make him forget he is learning.' },
+      { author: 'Sofia Navarro', rating: 4, text: 'Really helpful serve clinic and very patient coaching. Only knocked a star because the court ran over by ten minutes.' },
+      { author: 'Javier Torres', rating: 2, text: 'Booked a match-play session and it was cancelled an hour before with no alternative offered. Frustrating when you have arranged your week around it.' },
+      { author: 'Marta Coll', rating: 1, text: 'Missed my lesson because of traffic and was charged the full fee with no chance to reschedule. Very disappointing.' }
+    ],
+    emails: [
+      { fromName: 'Lucia Ferrer', fromEmail: 'lucia.ferrer@example.com', subject: 'Tennis lessons for beginners', body: 'Hi, I have never played tennis before and would like to start with a few 1-to-1 lessons. Are you free this week? Thanks, Lucia' },
+      { fromName: 'Daniel Costa', fromEmail: 'daniel.costa@example.com', subject: 'Quote for a 5-lesson pack', body: 'Hello, I would like a quote for a 5-lesson pack plus racket stringing. I play about twice a week. Thanks, Daniel' },
+      { fromName: 'Nerea Gil', fromEmail: 'nerea.gil@example.com', subject: 'Unhappy with the group session', body: 'Hi, the junior group on Tuesday had six children in it and my daughter barely got a racket on the ball. I am really unhappy - please call me.' },
+      { fromName: 'Hugo Pons', fromEmail: 'hugo.pons@example.com', subject: 'Racket string tension', body: 'Good morning, my racket is strung at 25kg and feels stiff. How much would it cost to restring it at 23kg? Thanks.' }
+    ],
+    leads: [
+      { name: 'Lucia Ferrer', contact: 'lucia.ferrer@example.com', source: 'Website form', message: 'Hi, I have never played tennis before and want to start with a few 1-to-1 lessons. Can you help this week?', status: 'new' },
+      { name: 'Marc Vidal', contact: '600 555 201', source: 'Website form', message: 'My daughter is 9 and wants to try the junior group - is there a place this Saturday?', status: 'new' },
+      { name: 'Ana Serra', contact: 'ana.serra@example.com', source: 'Instagram DM', message: 'How much do you charge for match-play coaching? Just comparing a few coaches first.', status: 'new' },
+      { name: 'Tomas Riera', contact: 'tomas.riera@example.com', source: 'Email', message: 'We are thinking about weekly lessons for the summer holidays - just looking for some general info for now.', status: 'new' }
+    ],
+    bookings: [
+      { name: 'Sofia Navarro', contact: '600 555 310', service: 'Junior group session (max 4)', price: 18, dayOffset: 1, hour: 17, minute: 0 },
+      { name: 'Elena Ruiz', contact: '600 555 177', service: '1-to-1 lesson (60 min)', price: 50, dayOffset: 2, hour: 10, minute: 0 }
+    ],
+    quotes: [
+      { customerName: 'Daniel Costa', customerEmail: 'daniel.costa@example.com', notes: 'Two 1-to-1 lessons and a serve clinic. Valid for 14 days.', items: [{ name: '1-to-1 lesson (60 min)', qty: 2 }, { name: 'Serve clinic', qty: 1 }], status: 'sent', daysAgo: 2, followUpDue: true },
+      { customerName: 'Elena Ruiz', customerEmail: 'elena.ruiz@example.com', notes: '5-lesson pack plus racket restringing.', items: [{ name: '5-lesson pack', qty: 1 }, { name: 'Racket stringing', qty: 1 }], status: 'accepted', daysAgo: 5 }
+    ],
+    documents: [
+      { vendor: 'Tennis Warehouse Europe', ref: 'TW-8842', net: 240, vat: 50.4, total: 290.4, currency: 'EUR', rawText: 'Tennis Warehouse Europe\nInvoice No: TW-8842\nPractice balls, grips and strings €240.00\nVAT (21%): €50.40\nTotal: €290.40' }
+    ]
+  }
+};
 
-module.exports = { PRESETS, PLUMBER };
+const PRESETS = { plumber: PLUMBER, electrician: ELECTRICIAN, handyman: HANDYMAN, tennis: TENNIS };
+
+module.exports = { PRESETS, PLUMBER, TENNIS };

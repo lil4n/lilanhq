@@ -30,11 +30,20 @@ function buildQuote(input, catalogue, ref, now, opts) {
   const currency = ['EUR', 'USD', 'GBP'].indexOf(o.currency) > -1 ? o.currency : 'EUR';
   const items = (input.items || []).map((it) => {
     if (!it || typeof it !== 'object' || Array.isArray(it)) throw Object.assign(new Error('Invalid quote items.'), { status: 400 });
-    const svc = (catalogue || []).find((c) => c.id === it.id);
-    if (!svc) throw Object.assign(new Error('Unknown service in price list.'), { status: 400 });
     if (typeof it.qty !== 'number' || !Number.isInteger(it.qty) || it.qty < 1 || it.qty > 99) {
       throw Object.assign(new Error('Quantity must be a whole number from 1 to 99.'), { status: 400 });
     }
+    if (it.custom === true) {
+      const name = String(it.name == null ? '' : it.name).replace(/\r\n/g, '\n').trim().slice(0, 80);
+      if (!name) throw Object.assign(new Error('A one-off item needs a name.'), { status: 400 });
+      if (typeof it.price !== 'number' || !Number.isFinite(it.price) || it.price < 0 || it.price > 100000) {
+        throw Object.assign(new Error('A one-off item needs a price between 0 and 100000.'), { status: 400 });
+      }
+      const price = round2(it.price);
+      return { name, price, qty: it.qty, lineTotal: round2(price * it.qty), custom: true };
+    }
+    const svc = (catalogue || []).find((c) => c.id === it.id);
+    if (!svc) throw Object.assign(new Error('Unknown service in price list.'), { status: 400 });
     return { name: svc.name, price: round2(svc.price), qty: it.qty, lineTotal: round2(svc.price * it.qty) };
   });
   if (!items.length) throw Object.assign(new Error('Pick at least one service for the quote.'), { status: 400 });

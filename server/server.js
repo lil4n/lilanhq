@@ -344,14 +344,19 @@ function createApp(opts) {
   let demoStore = null;
   const demoDir = path.join(os.tmpdir(), 'lilanhq-demo-' + process.pid);
   const demoStores = new Map();
+  const demoStoreTrade = new WeakMap();
   function dropDemoStore(sid) {
     demoStores.delete(sid);
     try { fs.rmSync(path.join(os.tmpdir(), 'lilanhq-demo-s-' + sid), { recursive: true, force: true }); } catch (_) {}
   }
-  function resetDemoStore(target) {
+  function resetDemoStore(target, tradeKey) {
     try {
       const s = target || demoStore || (demoStore = createStore(demoDir));
-      s.applyPreset(PLUMBER, true);
+      const wanted = String(tradeKey || '').trim().toLowerCase();
+      const key = Object.prototype.hasOwnProperty.call(PRESETS, wanted) ? wanted : (demoStoreTrade.get(s) || 'plumber');
+      const preset = PRESETS[key] || PLUMBER;
+      demoStoreTrade.set(s, key);
+      s.applyPreset(preset, true);
       storeCtx.run({ store: s }, () => ensureDrafts());
       return s;
     } catch (_) { return target || demoStore; }
@@ -2669,6 +2674,24 @@ function createApp(opts) {
         store.replaceCatalogue(items);
         return json(res, 200, { catalogue: store.getCatalogue(), state: statePayload() });
       }
+      if ((method === 'PUT' || method === 'PATCH') && id && !action) {
+        const body = await readBody(req);
+        const patch = {};
+        if (body.name !== undefined) {
+          if (tooLong(body.name, 80)) return json(res, 400, { error: 'Service name is too long (max 80 characters).' });
+          const name = cleanStr(body.name, 80);
+          if (!name) return json(res, 400, { error: 'Please enter a service name.' });
+          patch.name = name;
+        }
+        if (body.price !== undefined) {
+          if (typeof body.price !== 'number' || !Number.isFinite(body.price) || body.price < 0 || body.price > 100000) return json(res, 400, { error: 'Price must be a number between 0 and 100000.' });
+          patch.price = round2(body.price);
+        }
+        if (!Object.keys(patch).length) return json(res, 400, { error: 'Nothing to update.' });
+        const item = store.updateCatalogueItem(id, patch);
+        if (!item) return json(res, 404, { error: 'Service not found.' });
+        return json(res, 200, { item, catalogue: store.getCatalogue(), state: statePayload() });
+      }
       if (method === 'DELETE' && id && !action) {
         const ok = store.deleteCatalogueItem(id);
         if (!ok) return json(res, 404, { error: 'Service not found.' });
@@ -2738,7 +2761,8 @@ function createApp(opts) {
       return json(res, 200, { settings: store.publicSettings(), state: statePayload() });
     }
     if (method === 'POST' && route === 'demo/reset') {
-      store.resetDemo();
+      if (isDemoCtx) resetDemoStore(store, demoStoreTrade.get(ctx && ctx.store) || 'plumber');
+      else store.resetDemo();
       ensureDrafts();
       return json(res, 200, { state: statePayload() });
     }
@@ -2801,7 +2825,9 @@ function createApp(opts) {
         let sid = String(parseCookies(req).lhq_demo_sid || '');
         if (!/^[a-f0-9]{8,32}$/.test(sid)) sid = crypto.randomBytes(8).toString('hex');
         res.setHeader('set-cookie', 'lhq_demo_sid=' + sid + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=1800');
-        resetDemoStore(demoStoreFor(sid));
+        const rawTrade = String(url.searchParams.get('trade') || '').trim().toLowerCase();
+        const tradeKey = Object.prototype.hasOwnProperty.call(PRESETS, rawTrade) ? rawTrade : 'plumber';
+        resetDemoStore(demoStoreFor(sid), tradeKey);
       }
       if (url.pathname.toLowerCase() === '/app.html') {
         res.writeHead(302, { location: '/app', 'cache-control': 'no-store' });

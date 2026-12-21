@@ -374,6 +374,15 @@
   .svc-price { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
   .svc-qty { width: 64px; padding: 7px 8px; border-radius: 9px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--ink); font: inherit; font-size: 13px; text-align: center; }
   .svc-qty:disabled { opacity: .45; }
+  .svc-add { display: grid; grid-template-columns: minmax(0, 1fr) 104px auto; gap: 8px; margin-top: 8px; }
+  .svc-tag { font-size: 9.5px; font-family: var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-left: 4px; }
+  .svc-rm { border: none; background: none; color: var(--muted); cursor: pointer; font-size: 16px; line-height: 1; padding: 4px; }
+  .svc-rm:hover { color: var(--red); }
+  .price-row { flex-wrap: wrap; }
+  .price-row .input { height: 34px; font-size: 13px; }
+  .price-row .p-name { flex: 1 1 150px; min-width: 0; }
+  .price-row .p-val { width: 96px; flex: 0 0 96px; }
+  @media (max-width: 560px) { .svc-add { grid-template-columns: 1fr 90px; } .svc-add .btn { grid-column: span 2; } }
   .quote-total-row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--inset); font-size: 13px; color: var(--muted); }
   .quote-total-row b { font-size: 22px; font-weight: 800; letter-spacing: -.04em; color: var(--ink); }
 
@@ -1000,6 +1009,7 @@
               <button class="btn btn-ghost btn-sm" type="button" data-preset="plumber">Plumber</button>
               <button class="btn btn-ghost btn-sm" type="button" data-preset="electrician">Electrician</button>
               <button class="btn btn-ghost btn-sm" type="button" data-preset="handyman">Handyman</button>
+              <button class="btn btn-ghost btn-sm" type="button" data-preset="tennis">Tennis coach</button>
               <button class="btn btn-ghost btn-sm" type="button" id="runWizardBtn">Setup wizard</button>
             </div>
             <h3>Business voice</h3>
@@ -1627,7 +1637,7 @@
 <div class="modal-backdrop" id="quoteModal" role="dialog" aria-modal="true" aria-labelledby="quoteModalTitle">
   <form class="modal modal-lg" id="quoteForm" autocomplete="off">
     <h3 id="quoteModalTitle">New quote</h3>
-    <p class="hint">Pick the services, set quantities and we build a clean, branded quote you can print or save as a PDF.</p>
+    <p class="hint">Pick the services, set quantities and we build a clean, branded quote you can print or save as a PDF. Need another service? Add it right here &mdash; save it to your price list or keep it as a one-off item.</p>
     <div class="row-2">
       <div class="field">
         <label class="lbl" for="quoteName">Customer name</label>
@@ -1641,6 +1651,12 @@
     <div class="field">
       <span class="lbl">Services</span>
       <div class="svc-list" id="quoteSvcList"></div>
+      <div class="svc-add">
+        <input class="input" id="quoteSvcNewName" type="text" maxlength="80" placeholder="Add a service (e.g. Junior group lesson)" aria-label="New service name">
+        <input class="input" id="quoteSvcNewPrice" type="number" min="0" step="0.01" placeholder="Price" aria-label="New service price">
+        <button class="btn btn-ghost btn-sm" type="button" id="quoteSvcAddBtn">+ Add</button>
+      </div>
+      <label class="chk-row" for="quoteSvcSave" style="margin-top:8px"><input type="checkbox" id="quoteSvcSave" checked> <span>Save to my price list for next time (untick for a one-off item)</span></label>
     </div>
     <div class="quote-total-row"><span>Total</span><b id="quoteLiveTotal">&euro;0.00</b></div>
     <div class="field" style="margin-top:14px">
@@ -1658,7 +1674,7 @@
 <div class="modal-backdrop" id="invoiceModal" role="dialog" aria-modal="true" aria-labelledby="invoiceModalTitle">
   <form class="modal modal-lg" id="invoiceForm" autocomplete="off">
     <h3 id="invoiceModalTitle">New invoice</h3>
-    <p class="hint">Pick the services and we build a numbered invoice with a due date, ready to print, send or mark as paid.</p>
+    <p class="hint">Pick the services and we build a numbered invoice with a due date, ready to print, send or mark as paid. Need another service? Add it right here &mdash; save it to your price list or keep it as a one-off item.</p>
     <div class="row-2">
       <div class="field">
         <label class="lbl" for="invoiceName">Customer name</label>
@@ -1672,6 +1688,12 @@
     <div class="field">
       <span class="lbl">Services</span>
       <div class="svc-list" id="invoiceSvcList"></div>
+      <div class="svc-add">
+        <input class="input" id="invoiceSvcNewName" type="text" maxlength="80" placeholder="Add a service (e.g. Junior group lesson)" aria-label="New service name">
+        <input class="input" id="invoiceSvcNewPrice" type="number" min="0" step="0.01" placeholder="Price" aria-label="New service price">
+        <button class="btn btn-ghost btn-sm" type="button" id="invoiceSvcAddBtn">+ Add</button>
+      </div>
+      <label class="chk-row" for="invoiceSvcSave" style="margin-top:8px"><input type="checkbox" id="invoiceSvcSave" checked> <span>Save to my price list for next time (untick for a one-off item)</span></label>
     </div>
     <div class="quote-total-row"><span>Total</span><b id="invoiceLiveTotal">&euro;0.00</b></div>
     <div class="field" style="margin-top:14px">
@@ -1689,7 +1711,7 @@
 <div class="modal-backdrop" id="priceModal" role="dialog" aria-modal="true" aria-labelledby="priceModalTitle">
   <div class="modal modal-lg">
     <h3 id="priceModalTitle">Price list</h3>
-    <p class="hint">The services and prices used to build quotes. Removing a service does not change quotes you already made.</p>
+    <p class="hint">The services and prices used to build quotes and invoices. Edit a name or price and hit Save; removing a service does not change quotes you already made.</p>
     <div class="price-list" id="priceList"></div>
     <form class="price-add" id="priceAddForm" autocomplete="off">
       <input class="input" id="priceName" type="text" maxlength="80" placeholder="New service name" aria-label="New service name">
@@ -1878,6 +1900,7 @@
   var toastTimer = null;
   var addRating = 5;
   var quoteDraftItems = {};
+  var quoteCustomItems = [];
   var docDraft = null;
   var selectedAccent = 'blue';
 
@@ -3461,6 +3484,8 @@
     $('#quoteEmail').value = (prefill && prefill.email) || '';
     $('#quoteNotes').value = '';
     quoteDraftItems = {};
+    quoteCustomItems = [];
+    if ($('#quoteSvcNewName')) { $('#quoteSvcNewName').value = ''; $('#quoteSvcNewPrice').value = ''; }
     renderQuoteSvcList();
     $('#quoteModal').classList.add('open');
     setTimeout(function () { $('#quoteName').focus(); }, 30);
@@ -3469,18 +3494,23 @@
   function renderQuoteSvcList() {
     var el = $('#quoteSvcList');
     if (!el) return;
-    if (!state.catalogue.length) {
-      el.innerHTML = '<div style="padding:14px;font-size:12.5px;color:var(--muted)">No services in the price list yet. Close this and use Price list to add some.</div>';
-      updateQuoteLiveTotal();
-      return;
-    }
-    el.innerHTML = state.catalogue.map(function (c) {
+    var cur = (state.settings && state.settings.currency) || 'EUR';
+    var catHtml = state.catalogue.length ? state.catalogue.map(function (c) {
       var checked = Object.prototype.hasOwnProperty.call(quoteDraftItems, c.id);
       return '<div class="svc-row"><input type="checkbox" data-svc="' + esc(c.id) + '"' + (checked ? ' checked' : '') + ' aria-label="' + esc(c.name) + '">' +
-        '<span class="svc-name">' + esc(c.name) + '</span><span class="svc-price">' + money(c.price, state.settings && state.settings.currency) + '</span>' +
+        '<span class="svc-name">' + esc(c.name) + '</span><span class="svc-price">' + money(c.price, cur) + '</span>' +
         '<input class="svc-qty" type="number" min="1" max="99" step="1" data-qty="' + esc(c.id) + '" value="' + (checked ? quoteDraftItems[c.id] : 1) + '"' + (checked ? '' : ' disabled') + ' aria-label="Quantity for ' + esc(c.name) + '"></div>';
+    }).join('') : '<div style="padding:14px;font-size:12.5px;color:var(--muted)">No services in the price list yet - add one below. Tick "Save to my price list" to reuse it next time, or untick it for a one-off item.</div>';
+    var customHtml = quoteCustomItems.map(function (ci, idx) {
+      return '<div class="svc-row" style="grid-template-columns:22px minmax(0,1fr) auto 64px 32px">' +
+        '<input type="checkbox" checked disabled aria-label="Included">' +
+        '<span class="svc-name">' + esc(ci.name) + ' <span class="svc-tag">one-off</span></span>' +
+        '<span class="svc-price">' + money(ci.price, cur) + '</span>' +
+        '<input class="svc-qty" type="number" min="1" max="99" step="1" data-cqty="' + idx + '" value="' + ci.qty + '" aria-label="Quantity for ' + esc(ci.name) + '">' +
+        '<button class="doc-del svc-rm" type="button" data-crm="' + idx + '" aria-label="Remove ' + esc(ci.name) + '">&times;</button></div>';
     }).join('');
-    $all('input[type=checkbox]', el).forEach(function (cb) {
+    el.innerHTML = catHtml + customHtml;
+    $all('input[type=checkbox][data-svc]', el).forEach(function (cb) {
       cb.addEventListener('change', function () {
         var id = cb.getAttribute('data-svc');
         if (cb.checked) quoteDraftItems[id] = 1; else delete quoteDraftItems[id];
@@ -3510,12 +3540,30 @@
         updateQuoteLiveTotal();
       });
     });
+    $all('input[data-cqty]', el).forEach(function (qi) {
+      qi.addEventListener('change', function () {
+        var idx = Number(qi.getAttribute('data-cqty'));
+        var v = parseInt(qi.value, 10);
+        if (!isFinite(v) || v < 1) v = 1;
+        if (v > 99) v = 99;
+        if (quoteCustomItems[idx]) quoteCustomItems[idx].qty = v;
+        qi.value = String(v);
+        updateQuoteLiveTotal();
+      });
+    });
+    $all('[data-crm]', el).forEach(function (b) {
+      b.addEventListener('click', function () {
+        quoteCustomItems.splice(Number(b.getAttribute('data-crm')), 1);
+        renderQuoteSvcList();
+      });
+    });
     updateQuoteLiveTotal();
   }
 
   function updateQuoteLiveTotal() {
     var total = 0;
     state.catalogue.forEach(function (c) { if (quoteDraftItems[c.id]) total += c.price * quoteDraftItems[c.id]; });
+    quoteCustomItems.forEach(function (ci) { total += (Number(ci.price) || 0) * (Number(ci.qty) || 1); });
     var el = $('#quoteLiveTotal');
     if (el) el.textContent = money(total, state.settings && state.settings.currency);
   }
@@ -3525,7 +3573,7 @@
     var name = $('#quoteName').value.trim();
     var email = $('#quoteEmail').value.trim();
     var notes = $('#quoteNotes').value.trim();
-    var items = Object.keys(quoteDraftItems).map(function (id) { return { id: id, qty: quoteDraftItems[id] }; });
+    var items = Object.keys(quoteDraftItems).map(function (id) { return { id: id, qty: quoteDraftItems[id] }; }).concat(quoteCustomItems.map(function (ci) { return { custom: true, name: ci.name, price: ci.price, qty: ci.qty }; }));
     if (!name) { toast('Please enter the customer name.'); $('#quoteName').focus(); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('Please enter a valid customer email.'); $('#quoteEmail').focus(); return; }
     if (!items.length) { toast('Pick at least one service.'); return; }
@@ -3729,6 +3777,7 @@
 
   /* ---------- INVOICES ---------- */
   var invoiceDraftItems = {};
+  var invoiceCustomItems = [];
   function invoiceStatusLabel(inv) {
     if (inv.status === 'paid') return 'Paid';
     return (inv.dueAt && Date.now() > inv.dueAt) ? 'Overdue' : 'Unpaid';
@@ -3970,6 +4019,8 @@
     $('#invoiceEmail').value = (prefill && prefill.email) || '';
     $('#invoiceNotes').value = '';
     invoiceDraftItems = {};
+    invoiceCustomItems = [];
+    if ($('#invoiceSvcNewName')) { $('#invoiceSvcNewName').value = ''; $('#invoiceSvcNewPrice').value = ''; }
     renderInvoiceSvcList();
     $('#invoiceModal').classList.add('open');
     setTimeout(function () { $('#invoiceName').focus(); }, 30);
@@ -3978,18 +4029,23 @@
   function renderInvoiceSvcList() {
     var el = $('#invoiceSvcList');
     if (!el) return;
-    if (!state.catalogue.length) {
-      el.innerHTML = '<div style="padding:14px;font-size:12.5px;color:var(--muted)">No services in the price list yet. Close this and use Price list to add some.</div>';
-      updateInvoiceLiveTotal();
-      return;
-    }
-    el.innerHTML = state.catalogue.map(function (c) {
+    var cur = (state.settings && state.settings.currency) || 'EUR';
+    var catHtml = state.catalogue.length ? state.catalogue.map(function (c) {
       var checked = Object.prototype.hasOwnProperty.call(invoiceDraftItems, c.id);
       return '<div class="svc-row"><input type="checkbox" data-svc="' + esc(c.id) + '"' + (checked ? ' checked' : '') + ' aria-label="' + esc(c.name) + '">' +
-        '<span class="svc-name">' + esc(c.name) + '</span><span class="svc-price">' + money(c.price, state.settings && state.settings.currency) + '</span>' +
+        '<span class="svc-name">' + esc(c.name) + '</span><span class="svc-price">' + money(c.price, cur) + '</span>' +
         '<input class="svc-qty" type="number" min="1" max="99" step="1" data-qty="' + esc(c.id) + '" value="' + (checked ? invoiceDraftItems[c.id] : 1) + '"' + (checked ? '' : ' disabled') + ' aria-label="Quantity for ' + esc(c.name) + '"></div>';
+    }).join('') : '<div style="padding:14px;font-size:12.5px;color:var(--muted)">No services in the price list yet - add one below. Tick "Save to my price list" to reuse it next time, or untick it for a one-off item.</div>';
+    var customHtml = invoiceCustomItems.map(function (ci, idx) {
+      return '<div class="svc-row" style="grid-template-columns:22px minmax(0,1fr) auto 64px 32px">' +
+        '<input type="checkbox" checked disabled aria-label="Included">' +
+        '<span class="svc-name">' + esc(ci.name) + ' <span class="svc-tag">one-off</span></span>' +
+        '<span class="svc-price">' + money(ci.price, cur) + '</span>' +
+        '<input class="svc-qty" type="number" min="1" max="99" step="1" data-cqty="' + idx + '" value="' + ci.qty + '" aria-label="Quantity for ' + esc(ci.name) + '">' +
+        '<button class="doc-del svc-rm" type="button" data-crm="' + idx + '" aria-label="Remove ' + esc(ci.name) + '">&times;</button></div>';
     }).join('');
-    $all('input[type=checkbox]', el).forEach(function (cb) {
+    el.innerHTML = catHtml + customHtml;
+    $all('input[type=checkbox][data-svc]', el).forEach(function (cb) {
       cb.addEventListener('change', function () {
         var id = cb.getAttribute('data-svc');
         if (cb.checked) invoiceDraftItems[id] = 1; else delete invoiceDraftItems[id];
@@ -4019,12 +4075,30 @@
         updateInvoiceLiveTotal();
       });
     });
+    $all('input[data-cqty]', el).forEach(function (qi) {
+      qi.addEventListener('change', function () {
+        var idx = Number(qi.getAttribute('data-cqty'));
+        var v = parseInt(qi.value, 10);
+        if (!isFinite(v) || v < 1) v = 1;
+        if (v > 99) v = 99;
+        if (invoiceCustomItems[idx]) invoiceCustomItems[idx].qty = v;
+        qi.value = String(v);
+        updateInvoiceLiveTotal();
+      });
+    });
+    $all('[data-crm]', el).forEach(function (b) {
+      b.addEventListener('click', function () {
+        invoiceCustomItems.splice(Number(b.getAttribute('data-crm')), 1);
+        renderInvoiceSvcList();
+      });
+    });
     updateInvoiceLiveTotal();
   }
 
   function updateInvoiceLiveTotal() {
     var total = 0;
     state.catalogue.forEach(function (c) { if (invoiceDraftItems[c.id]) total += c.price * invoiceDraftItems[c.id]; });
+    invoiceCustomItems.forEach(function (ci) { total += (Number(ci.price) || 0) * (Number(ci.qty) || 1); });
     var el = $('#invoiceLiveTotal');
     if (el) el.textContent = money(total, state.settings && state.settings.currency);
   }
@@ -4034,7 +4108,7 @@
     var name = $('#invoiceName').value.trim();
     var email = $('#invoiceEmail').value.trim();
     var notes = $('#invoiceNotes').value.trim();
-    var items = Object.keys(invoiceDraftItems).map(function (id) { return { id: id, qty: invoiceDraftItems[id] }; });
+    var items = Object.keys(invoiceDraftItems).map(function (id) { return { id: id, qty: invoiceDraftItems[id] }; }).concat(invoiceCustomItems.map(function (ci) { return { custom: true, name: ci.name, price: ci.price, qty: ci.qty }; }));
     if (!name) { toast('Please enter the customer name.'); $('#invoiceName').focus(); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('Please enter a valid customer email.'); $('#invoiceEmail').focus(); return; }
     if (!items.length) { toast('Pick at least one service.'); return; }
@@ -4072,6 +4146,32 @@
     $('#priceModal').classList.add('open');
   }
 
+  async function addServiceFromModal(kind) {
+    var isQuote = kind === 'quote';
+    var nameEl = $(isQuote ? '#quoteSvcNewName' : '#invoiceSvcNewName');
+    var priceEl = $(isQuote ? '#quoteSvcNewPrice' : '#invoiceSvcNewPrice');
+    var saveEl = $(isQuote ? '#quoteSvcSave' : '#invoiceSvcSave');
+    if (!nameEl || !priceEl) return;
+    var name = nameEl.value.trim();
+    var price = Number(priceEl.value);
+    if (!name) { toast('Enter a service name.'); nameEl.focus(); return; }
+    if (!isFinite(price) || price < 0) { toast('Enter a valid price.'); priceEl.focus(); return; }
+    if (saveEl && saveEl.checked) {
+      try {
+        var res = await api('/api/catalogue', { method: 'POST', body: { name: name, price: price } });
+        state = res.state;
+        if (isQuote) { quoteDraftItems[res.item.id] = 1; renderQuoteSvcList(); } else { invoiceDraftItems[res.item.id] = 1; renderInvoiceSvcList(); }
+        toast('Service added to your price list');
+      } catch (e) { toast(e.message); return; }
+    } else {
+      var item = { name: name, price: Math.round(price * 100) / 100, qty: 1 };
+      if (isQuote) { quoteCustomItems.push(item); renderQuoteSvcList(); } else { invoiceCustomItems.push(item); renderInvoiceSvcList(); }
+    }
+    nameEl.value = '';
+    priceEl.value = '';
+    nameEl.focus();
+  }
+
   function renderPriceList() {
     var el = $('#priceList');
     if (!el) return;
@@ -4080,9 +4180,33 @@
       return;
     }
     el.innerHTML = state.catalogue.map(function (c) {
-      return '<div class="price-row"><span class="nm">' + esc(c.name) + '</span><span class="pr">' + money(c.price, state.settings && state.settings.currency) + '</span>' +
+      return '<div class="price-row" data-id="' + esc(c.id) + '">' +
+        '<input class="input p-name" type="text" maxlength="80" value="' + esc(c.name) + '" aria-label="Service name">' +
+        '<input class="input p-val" type="number" min="0" step="0.01" value="' + esc(c.price) + '" aria-label="Price">' +
+        '<button class="btn btn-ghost btn-sm price-save" type="button" data-id="' + esc(c.id) + '">Save</button>' +
         '<button class="doc-del price-del" type="button" data-id="' + esc(c.id) + '" aria-label="Remove ' + esc(c.name) + '">Remove</button></div>';
     }).join('');
+    $all('.price-save', el).forEach(function (b) {
+      b.addEventListener('click', async function () {
+        var row = b.closest('.price-row');
+        var name = row.querySelector('.p-name').value.trim();
+        var price = Number(row.querySelector('.p-val').value);
+        if (!name) { toast('Enter a service name.'); return; }
+        if (!isFinite(price) || price < 0) { toast('Enter a valid price.'); return; }
+        try {
+          var res = await api('/api/catalogue/' + encodeURIComponent(b.getAttribute('data-id')), { method: 'PUT', body: { name: name, price: price } });
+          state = res.state;
+          renderPriceList();
+          renderAll();
+          toast('Service updated');
+        } catch (e) { toast(e.message); }
+      });
+    });
+    $all('.price-row .p-name, .price-row .p-val', el).forEach(function (inp) {
+      inp.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') { ev.preventDefault(); var b = inp.closest('.price-row').querySelector('.price-save'); if (b) b.click(); }
+      });
+    });
     $all('.price-del', el).forEach(function (b) {
       b.addEventListener('click', async function () {
         try {
@@ -5627,6 +5751,10 @@
     $('#addQuoteBtn').addEventListener('click', openQuoteModal);
     $('#priceListBtn').addEventListener('click', openPriceModal);
     $('#addInvoiceBtn').addEventListener('click', openInvoiceModal);
+    var qSvcAdd = $('#quoteSvcAddBtn'); if (qSvcAdd) qSvcAdd.addEventListener('click', function () { addServiceFromModal('quote'); });
+    ['#quoteSvcNewName', '#quoteSvcNewPrice'].forEach(function (sel) { var el = $(sel); if (el) el.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); addServiceFromModal('quote'); } }); });
+    var iSvcAdd = $('#invoiceSvcAddBtn'); if (iSvcAdd) iSvcAdd.addEventListener('click', function () { addServiceFromModal('invoice'); });
+    ['#invoiceSvcNewName', '#invoiceSvcNewPrice'].forEach(function (sel) { var el = $(sel); if (el) el.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); addServiceFromModal('invoice'); } }); });
     var cs = $('#custSearch');
     if (cs) cs.addEventListener('input', function () { window.__custSearch = cs.value; renderCustomers(); });
     $('#priceListBtn2').addEventListener('click', openPriceModal);
@@ -5793,6 +5921,13 @@
       rules: 'Never promise a fixed price before seeing the job. For 1-2 star reviews, apologise and invite the customer to call us. Keep replies under 60 words. Offer a half-day rate for bigger jobs.',
       reviewLink: '',
       services: 'Small job call-out (first hour) | 55\nShelf / picture hanging | 45\nFlat-pack furniture assembly | 60\nDoor lock replacement | 85\nCurtain rail fitting | 50\nFence panel repair | 120\nHalf-day rate (4 hours) | 180\nFull-day rate (8 hours) | 320'
+    },
+    tennis: {
+      label: 'Tennis coach', name: 'Tennis Lilan', phone: '+34 600 555 142', email: 'hello@tennislilan.example', address: 'Av. del Tenis 12, Mallorca',
+      signature: 'Coach Lilan',
+      rules: 'Never promise a court booking before confirming availability. For 1-2 star reviews, apologise and invite the player to call or message us. Keep replies under 60 words. Mention that we coach all levels and keep junior groups to 4 players max.',
+      reviewLink: 'https://g.page/r/tennis-lilan/review',
+      services: '1-to-1 lesson (60 min) | 50\n5-lesson pack | 225\nJunior group session (max 4) | 18\nMatch-play coaching | 60\nRacket stringing | 25\nVideo analysis | 40\nServe clinic | 35\nHitting session (45 min) | 30'
     }
   };
   var OB_DAYS = [['1', 'Mon'], ['2', 'Tue'], ['3', 'Wed'], ['4', 'Thu'], ['5', 'Fri'], ['6', 'Sat'], ['0', 'Sun']];
@@ -5884,6 +6019,7 @@
       var opts = [['plumber', 'Plumber', 'Call-outs, boilers, leaks, radiators &mdash; voice, rules and price list filled in.'],
         ['electrician', 'Electrician', 'Sockets, fuse boards, EV chargers &mdash; voice, rules and price list filled in.'],
         ['handyman', 'Handyman', 'Flat-pack, locks, shelves, repairs &mdash; voice, rules and price list filled in.'],
+        ['tennis', 'Tennis coach', 'Lessons, packs, junior groups, stringing &mdash; voice, rules and price list filled in.'],
         ['other', 'Something else', 'Salon, clinic, tutor, cleaner, shop&hellip; start with a blank price list.']];
       html = '<div class="ob-trades">' + opts.map(function (o) {
         return '<button class="ob-trade' + (onboard.trade === o[0] ? ' on' : '') + '" type="button" data-trade="' + o[0] + '"><b>' + o[1] + '</b><span>' + o[2] + '</span></button>';

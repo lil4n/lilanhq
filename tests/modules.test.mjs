@@ -2844,3 +2844,70 @@ test('Round 10: public quote e-signature, deposit link, service reminders and Tw
     await new Promise((r) => mock.close(r));
   }
 });
+
+test('Round 11: Tennis Lilan demo preset, trade-aware demo reset, editable price list and one-off custom items', async () => {
+  await withServer(async (base) => {
+    // Tennis coach demo
+    const r = await fetch(base + '/demo?trade=tennis', { redirect: 'manual' });
+    const cookie = String(r.headers.get('set-cookie') || '').split(';')[0];
+    const st = await (await fetch(base + '/api/state', { headers: { cookie, 'x-lhq-demo': '1' } })).json();
+    assert.equal(st.settings.businessName, 'Tennis Lilan');
+    assert.equal(st.settings.signature, 'Coach Lilan');
+    assert.equal(st.reviews.length, 5);
+    assert.equal(st.emails.length, 4);
+    assert.equal(st.quotes.length, 2);
+    assert.equal(st.invoices.length, 1);
+    assert.equal(st.bookings.length, 2);
+    assert.equal(st.documents.length, 1);
+    assert.equal(st.catalogue.length, 8);
+    assert.ok(st.catalogue.some((c) => c.name === '1-to-1 lesson (60 min)' && c.price === 50));
+    const sent = st.quotes.find((q) => q.status === 'sent');
+    assert.ok(sent.followUpAt && sent.followUpAt <= Date.now() && !sent.followUpSentAt, 'sent quote has a follow-up due');
+    const acc = st.quotes.find((q) => q.status === 'accepted');
+    assert.equal(acc.total, 250);
+    assert.equal(st.invoices[0].total, 250);
+    assert.equal(st.invoices[0].customerName, 'Elena Ruiz');
+    // Demo reset keeps the tennis trade (previously it fell back to dental samples)
+    const reset = await sendJson(base, '/api/demo/reset', 'POST', {}, { cookie, 'x-lhq-demo': '1' });
+    assert.equal(reset.res.status, 200);
+    assert.equal(reset.data.state.settings.businessName, 'Tennis Lilan');
+    assert.equal(reset.data.state.reviews.length, 5);
+    assert.ok(reset.data.state.catalogue.some((c) => c.name === '5-lesson pack'));
+    // Default /demo is still the plumber workspace; invalid or prototype trades fall back to plumber
+    const pr = await fetch(base + '/demo', { redirect: 'manual' });
+    const pc = String(pr.headers.get('set-cookie') || '').split(';')[0];
+    const pst = await (await fetch(base + '/api/state', { headers: { cookie: pc, 'x-lhq-demo': '1' } })).json();
+    assert.equal(pst.settings.businessName, 'Riverstone Plumbing & Heating');
+    const wr = await fetch(base + '/demo?trade=__proto__', { redirect: 'manual' });
+    const wc = String(wr.headers.get('set-cookie') || '').split(';')[0];
+    const wst = await (await fetch(base + '/api/state', { headers: { cookie: wc, 'x-lhq-demo': '1' } })).json();
+    assert.equal(wst.settings.businessName, 'Riverstone Plumbing & Heating');
+
+    // Editable price list (PUT single item)
+    const st0 = await (await fetch(base + '/api/state')).json();
+    const svc = st0.catalogue[0];
+    const upd = await sendJson(base, '/api/catalogue/' + svc.id, 'PUT', { name: svc.name + ' (peak)', price: svc.price + 10 });
+    assert.equal(upd.res.status, 200);
+    assert.equal(upd.data.item.price, svc.price + 10);
+    assert.ok(upd.data.item.name.endsWith('(peak)'));
+    assert.equal((await sendJson(base, '/api/catalogue/' + svc.id, 'PUT', { price: -5 })).res.status, 400);
+    assert.equal((await sendJson(base, '/api/catalogue/' + svc.id, 'PUT', { name: '' })).res.status, 400);
+    assert.equal((await sendJson(base, '/api/catalogue/c_missing', 'PUT', { price: 10 })).res.status, 404);
+
+    // One-off custom items on quotes (server-validated) + forged catalogue price ignored
+    const q1 = await sendJson(base, '/api/quotes', 'POST', { customerName: 'Custom Client', customerEmail: 'custom@example.com', notes: '', items: [{ id: svc.id, qty: 1, price: 0 }, { custom: true, name: 'Tournament travel', price: 15, qty: 2 }] });
+    assert.equal(q1.res.status, 201);
+    assert.equal(q1.data.quote.total, (svc.price + 10) + 30, 'catalogue price is authoritative; custom line included');
+    const ci = q1.data.quote.items.find((x) => x.custom);
+    assert.equal(ci.name, 'Tournament travel');
+    assert.equal(ci.lineTotal, 30);
+    assert.equal((await sendJson(base, '/api/quotes', 'POST', { customerName: 'Bad', customerEmail: 'b@example.com', items: [{ custom: true, name: '', price: 10, qty: 1 }] })).res.status, 400);
+    assert.equal((await sendJson(base, '/api/quotes', 'POST', { customerName: 'Bad', customerEmail: 'b@example.com', items: [{ custom: true, name: 'X', price: -1, qty: 1 }] })).res.status, 400);
+    assert.equal((await sendJson(base, '/api/quotes', 'POST', { customerName: 'Bad', customerEmail: 'b@example.com', items: [{ custom: true, name: 'X', price: 5, qty: 0 }] })).res.status, 400);
+    assert.equal((await sendJson(base, '/api/quotes', 'POST', { customerName: 'Bad', customerEmail: 'b@example.com', items: [{ id: 'nope', qty: 1 }] })).res.status, 400);
+    // Custom items also work on manual invoices
+    const inv = await sendJson(base, '/api/invoices', 'POST', { customerName: 'Custom Client', customerEmail: 'custom@example.com', notes: '', items: [{ custom: true, name: 'Grip replacement', price: 8, qty: 3 }] });
+    assert.equal(inv.res.status, 201);
+    assert.equal(inv.data.invoice.total, 24);
+  });
+});

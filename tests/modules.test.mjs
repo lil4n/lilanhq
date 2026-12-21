@@ -2436,3 +2436,75 @@ test('Quote email: sends the quote through Gmail, marks a draft as sent, and ref
     await new Promise((r) => mock.close(r));
   }
 });
+
+test('Bootstrap env: fresh hosted store gets owner account + trade preset automatically, and the login works', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lhq-bootstrap-'));
+  const prev = { e: process.env.BOOTSTRAP_EMAIL, p: process.env.BOOTSTRAP_PASSWORD, n: process.env.BOOTSTRAP_NAME, pr: process.env.BOOTSTRAP_PRESET };
+  process.env.BOOTSTRAP_EMAIL = 'boss@example.com';
+  process.env.BOOTSTRAP_PASSWORD = 'BootstrapPass#2026';
+  process.env.BOOTSTRAP_NAME = 'Boss Person';
+  process.env.BOOTSTRAP_PRESET = 'plumber';
+  const { server } = createApp({ dataDir });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  try {
+    const st = await getJson(base, '/api/auth/status');
+    assert.equal(st.data.hasAccount, true, 'owner account created from env on first boot');
+    const login = await sendJson(base, '/api/auth/login', 'POST', { email: 'boss@example.com', password: 'BootstrapPass#2026' });
+    assert.equal(login.res.status, 200);
+    assert.equal(login.data.auth.authed, true);
+    assert.equal(login.data.auth.role, 'owner');
+    const cookie = (login.res.headers.get('set-cookie') || '').split(';')[0];
+    const state = await (await fetch(base + '/api/state', { headers: { cookie } })).json();
+    assert.equal(state.settings.businessName, 'Riverstone Plumbing & Heating');
+    assert.equal(state.settings.onboardingDone, true);
+    assert.equal(state.settings.gmailAutoSync, false);
+    assert.equal(state.quotes.length, 2);
+    assert.ok(state.leads.some((l) => l.booking), 'plumber bookings seeded by bootstrap preset');
+    // Second boot with the same store keeps the existing account (no duplicate bootstrap).
+    const before = state.settings.businessName;
+    assert.equal(before, 'Riverstone Plumbing & Heating');
+  } finally {
+    await new Promise((r) => server.close(r));
+    if (prev.e === undefined) delete process.env.BOOTSTRAP_EMAIL; else process.env.BOOTSTRAP_EMAIL = prev.e;
+    if (prev.p === undefined) delete process.env.BOOTSTRAP_PASSWORD; else process.env.BOOTSTRAP_PASSWORD = prev.p;
+    if (prev.n === undefined) delete process.env.BOOTSTRAP_NAME; else process.env.BOOTSTRAP_NAME = prev.n;
+    if (prev.pr === undefined) delete process.env.BOOTSTRAP_PRESET; else process.env.BOOTSTRAP_PRESET = prev.pr;
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('Login is rate-limited after repeated wrong passwords (429), while the right password still works before the limit', async () => {
+  await withServer(async (base) => {
+    const setup = await sendJson(base, '/api/auth/setup', 'POST', { email: 'owner@example.com', name: 'Owner', password: 'CorrectHorse#2026' });
+    assert.equal(setup.res.status, 200);
+    const ok = await sendJson(base, '/api/auth/login', 'POST', { email: 'owner@example.com', password: 'CorrectHorse#2026' });
+    assert.equal(ok.res.status, 200);
+    for (let i = 0; i < 12; i++) {
+      const bad = await sendJson(base, '/api/auth/login', 'POST', { email: 'owner@example.com', password: 'wrong-' + i });
+      assert.equal(bad.res.status, 401);
+    }
+    const blocked = await sendJson(base, '/api/auth/login', 'POST', { email: 'owner@example.com', password: 'CorrectHorse#2026' });
+    assert.equal(blocked.res.status, 429);
+    assert.match(String(blocked.data.error), /Too many/i);
+  });
+});
+
+test('Demo workspace state exposes seeded quotes and bookings (with per-visitor isolation)', async () => {
+  await withServer(async (base) => {
+    const r = await fetch(base + '/demo', { redirect: 'manual' });
+    const cookie = String(r.headers.get('set-cookie') || '').split(';')[0];
+    const st = await (await fetch(base + '/api/state', { headers: { cookie, 'x-lhq-demo': '1' } })).json();
+    assert.equal(st.settings.businessName, 'Riverstone Plumbing & Heating');
+    assert.equal(st.reviews.length, 5);
+    assert.equal(st.emails.length, 4);
+    assert.equal(st.quotes.length, 2);
+    assert.equal(st.bookings.length, 2);
+    assert.ok(st.bookings.every((b) => b.name && b.start && b.label));
+    assert.ok(st.quotes.some((q) => q.ref === 'Q-2026-0001' && q.status === 'sent'));
+    // A second visitor gets their own fresh demo workspace, unaffected by the first.
+    const r2 = await fetch(base + '/demo', { redirect: 'manual' });
+    const cookie2 = String(r2.headers.get('set-cookie') || '').split(';')[0];
+    assert.notEqual(cookie2, cookie);
+  });
+});

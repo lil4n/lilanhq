@@ -7,7 +7,7 @@
 const http = require('node:http');
 const crypto = require('node:crypto');
 const os = require('node:os');
-const { execFile } = require('node:child_process');
+const { execFile, execFileSync } = require('node:child_process');
 const { AsyncLocalStorage } = require('node:async_hooks');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -164,12 +164,28 @@ function looksLikeLeadEmail(parsed, ownerEmail) {
 }
 
 const OCR_SCRIPT = path.join(__dirname, 'lib', 'ocr.ps1');
+/* Cross-platform OCR: Windows uses the built-in OCR engine via PowerShell; Linux/macOS use Tesseract if installed. */
+const TESSERACT = (() => {
+  if (process.platform === 'win32') return false;
+  try { execFileSync('tesseract', ['--version'], { stdio: 'ignore', timeout: 3000 }); return true; } catch (_) { return false; }
+})();
 function runOcr(buffer, ext) {
   return new Promise((resolve, reject) => {
-    if (process.platform !== 'win32') return reject(Object.assign(new Error('Photo OCR is only available when the server runs on Windows. Paste the text instead.'), { status: 501 }));
     const tmp = path.join(os.tmpdir(), 'lilanhq-ocr-' + crypto.randomBytes(6).toString('hex') + '.' + ext);
+    const cleanup = () => { try { fs.unlinkSync(tmp); } catch (_) {} try { fs.unlinkSync(tmp + '.txt'); } catch (_) {} };
+    if (process.platform !== 'win32') {
+      if (!TESSERACT) return reject(Object.assign(new Error('Photo OCR is not available on this server (needs Windows or Tesseract). Paste the text instead.'), { status: 501 }));
+      try { fs.writeFileSync(tmp, buffer); } catch (_) { return reject(Object.assign(new Error('Could not save the image for OCR.'), { status: 500 })); }
+      execFile('tesseract', [tmp, tmp, '-l', 'eng'], { timeout: 30000, maxBuffer: 1024 * 1024, windowsHide: true }, (err) => {
+        if (err) { cleanup(); return reject(Object.assign(new Error('Photo OCR failed: ' + String(err.message || 'unknown error').slice(0, 140)), { status: 500 })); }
+        let text = '';
+        try { text = fs.readFileSync(tmp + '.txt', 'utf8'); } catch (_) {}
+        cleanup();
+        resolve(String(text || '').replace(/\f/g, '\n').trim());
+      });
+      return;
+    }
     try { fs.writeFileSync(tmp, buffer); } catch (_) { return reject(Object.assign(new Error('Could not save the image for OCR.'), { status: 500 })); }
-    const cleanup = () => { try { fs.unlinkSync(tmp); } catch (_) {} };
     execFile('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', OCR_SCRIPT, '-Path', tmp], { timeout: 30000, maxBuffer: 1024 * 1024, windowsHide: true }, (err, stdout) => {
       cleanup();
       if (err) return reject(Object.assign(new Error('Photo OCR failed: ' + String(err.message || 'unknown error').slice(0, 140)), { status: 500 }));
@@ -302,6 +318,26 @@ function createApp(opts) {
     if (setupTokenEnv) return true;
     return !isDirectLocalRequest(req);
   }
+  /* Optional bootstrap from environment: on hosts with an ephemeral disk (or pre-provisioned deployments) this recreates
+   * the owner account (and a starter trade workspace) on first boot so the login always works after a reset. */
+  (function bootstrapFromEnv() {
+    try {
+      const bEmail = String(process.env.BOOTSTRAP_EMAIL || '').trim().toLowerCase();
+      const bPassword = String(process.env.BOOTSTRAP_PASSWORD || '');
+      const bName = String(process.env.BOOTSTRAP_NAME || 'Owner').trim().slice(0, 60) || 'Owner';
+      const bPreset = String(process.env.BOOTSTRAP_PRESET || '').trim().toLowerCase();
+      if (bEmail && bPassword && bPassword.length >= 8 && !store.getAuth().email) {
+        const pw = authLib.hashPassword(bPassword);
+        store.updateAuth({ email: bEmail, name: bName, salt: pw.salt, hash: pw.hash, sessionSecret: crypto.randomBytes(32).toString('hex'), sessionVersion: 1, createdAt: Date.now() });
+        console.log('[lilanhq] Bootstrapped owner account from BOOTSTRAP_EMAIL (' + bEmail + ').');
+      }
+      if (bPreset && PRESETS[bPreset] && store.getSettings().onboardingDone === false) {
+        store.applyPreset(PRESETS[bPreset], true);
+        store.updateSettings({ onboardingDone: true, gmailAutoSync: false });
+        console.log('[lilanhq] Applied bootstrap trade preset: ' + bPreset);
+      }
+    } catch (err) { console.log('[lilanhq] Bootstrap skipped: ' + (err && err.message)); }
+  })();
   let demoStore = null;
   const demoDir = path.join(os.tmpdir(), 'lilanhq-demo-' + process.pid);
   const demoStores = new Map();
@@ -1035,9 +1071,10 @@ function createApp(opts) {
     const leads = store.getCollection('leads').slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     const quotes = store.getCollection('quotes').slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     const documents = store.getCollection('documents').slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    const bookings = leads.filter((l) => l.booking).map((l) => Object.assign({ leadId: l.id, name: l.name || '', phone: l.phone || '', email: l.email || '', status: l.status || '' }, l.booking));
     return {
       settings: store.publicSettings(),
-      reviews, emails, leads, quotes, documents,
+      reviews, emails, leads, quotes, documents, bookings,
       catalogue: store.getCatalogue(),
       activity: store.getActivity().slice(0, 200),
       notifications: store.getNotifications().slice(0, 50),
@@ -1047,7 +1084,7 @@ function createApp(opts) {
       sms: smsStatus(),
       channels: channelsStatus(),
       webhook: webhookStatus(),
-      capabilities: { ocr: process.platform === 'win32' },
+      capabilities: { ocr: process.platform === 'win32' || TESSERACT },
       account: (() => { const a = store.getAuth(); return { hasAccount: Boolean(a.email), email: a.email || '', name: a.name || '' }; })(),
       stats: {
         reviews: reviewStats(reviews),

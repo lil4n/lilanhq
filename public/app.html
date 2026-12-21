@@ -1092,29 +1092,30 @@
 
           <div class="form-card admin-only" data-admin-card="right">
             <h3>Connections &mdash; Gmail</h3>
-            <p class="hint">Connect your own Gmail to pull unread inbox emails into the Email Replier and send approved replies for real. Optional &mdash; paste-in mode works without it.</p>
+            <p class="hint">Connect your Gmail so unread inbox emails land in the Email Replier and approved replies are sent for real. Optional &mdash; paste-in mode works without it.</p>
+            <p class="fine" style="margin:0 0 10px"><b>No tech skills needed:</b> during setup I (LilanHQ) set this up for you &mdash; you don&rsquo;t need to touch the Client ID or secret. The fields below are only if you&rsquo;re connecting Gmail yourself (it&rsquo;s 4 quick steps in Google Cloud, explained at the bottom of this card).</p>
             <div class="ai-status">
               <span class="status-pill off" id="gmailStatusPill"><i></i><span id="gmailStatusTxt">Not connected</span></span>
               <small id="gmailStatusSub">Paste / forward mode</small>
             </div>
             <div id="gmailSetup">
               <div class="field">
-                <label class="lbl" for="gmailClientId">Google OAuth Client ID</label>
+                <label class="lbl" for="gmailClientId">Google OAuth Client ID <span style="font-weight:500;color:var(--muted)">(advanced)</span></label>
                 <input class="input" id="gmailClientId" type="text" maxlength="200" placeholder="xxxxx.apps.googleusercontent.com" autocomplete="off" spellcheck="false">
               </div>
               <div class="field">
-                <label class="lbl" for="gmailClientSecret">Google OAuth Client secret</label>
+                <label class="lbl" for="gmailClientSecret">Google OAuth Client secret <span style="font-weight:500;color:var(--muted)">(advanced)</span></label>
                 <input class="input" id="gmailClientSecret" type="password" maxlength="200" placeholder="Leave blank to keep the saved secret" autocomplete="off" spellcheck="false">
               </div>
               <div class="field">
-                <label class="lbl" for="gmailRedirectUri">Redirect URI (add this in Google Cloud &rarr; Credentials)</label>
+                <label class="lbl" for="gmailRedirectUri">Redirect URI <span style="font-weight:500;color:var(--muted)">(copy this into Google Cloud &rarr; Credentials)</span></label>
                 <input class="input" id="gmailRedirectUri" type="text" maxlength="300" placeholder="http://127.0.0.1:8899/api/connect/gmail/callback" spellcheck="false">
               </div>
               <div class="key-row">
                 <button class="btn btn-ghost btn-sm" type="button" id="saveGmailConfigBtn">Save Gmail config</button>
                 <a class="btn btn-solid btn-sm" id="gmailConnectBtn" href="/api/connect/gmail/start">Connect Gmail</a>
               </div>
-              <p class="fine">In Google Cloud: enable the <b>Gmail API</b>, set the OAuth consent screen to <b>Testing</b> and add your own Gmail as a test user, then create an OAuth client (Web application) with this Redirect URI. The client secret and tokens stay on this server and are never sent to the browser.</p>
+              <p class="fine"><b>Doing it yourself? 4 steps in Google Cloud:</b> 1) enable the <b>Gmail API</b> &middot; 2) set the OAuth consent screen to <b>Testing</b> and add your own Gmail as a test user &middot; 3) create an OAuth client (Web application) with the Redirect URI above &middot; 4) paste the Client ID and secret here, save, then click Connect Gmail. The client secret and tokens stay on this server and are never sent to the browser.</p>
             </div>
             <div id="gmailConnectedBox" hidden>
               <p class="fine" id="gmailConnectedText"></p>
@@ -3932,13 +3933,13 @@
     if (strip) {
       strip.innerHTML = ocr
         ? '<span class="badge2 st-green">Paste / .txt / PDF / photo mode</span><span><b>PDF and photo OCR supported</b> &mdash; paste text, open a .txt file, upload a text-based PDF or a photo of an invoice/receipt. Export the table to CSV any time.</span>'
-        : '<span class="badge2 st-green">Paste / .txt / PDF mode</span><span><b>PDF upload supported</b> for text-based PDFs &mdash; paste text, open a .txt file or upload a text-based PDF. Photo OCR needs the app running on Windows. Export the table to CSV any time.</span>';
+        : '<span class="badge2 st-green">Paste / .txt / PDF mode</span><span><b>PDF upload supported</b> for text-based PDFs &mdash; paste text, open a .txt file or upload a text-based PDF. Photo OCR needs Windows or Tesseract on the server (included in the Docker setup). Export the table to CSV any time.</span>';
     }
     var hint = $('#docModalHint');
     if (hint) {
       hint.innerHTML = ocr
         ? 'Paste the text of an invoice, receipt or enquiry email &mdash; or upload a text-based PDF, a photo (PNG/JPG, read with OCR) or a .txt file. We pull out the date, vendor, reference and totals.'
-        : 'Paste the text of an invoice, receipt or enquiry email &mdash; or upload a text-based PDF or a .txt file. We pull out the date, vendor, reference and totals. Photo OCR needs the app running on Windows.';
+        : 'Paste the text of an invoice, receipt or enquiry email &mdash; or upload a text-based PDF or a .txt file. We pull out the date, vendor, reference and totals. Photo OCR needs Windows or Tesseract on the server.';
     }
   }
 

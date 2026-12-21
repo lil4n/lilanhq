@@ -3881,10 +3881,24 @@
   var me = { role: 'owner', name: '', email: '', id: 'owner' };
   function renderAccountUi() {
     var a = state.account || { hasAccount: false };
-    var hintEl = $('#accountHint'); if (hintEl) hintEl.hidden = !a.hasAccount;
+    var hintEl = $('#accountHint');
+    var noLogin = $('#accountNoLogin');
+    var box = $('#accountBox');
+    if (DEMO_MODE) {
+      if (hintEl) { hintEl.hidden = false; hintEl.textContent = 'Demo session - this is a sample workspace. Your own workspace has an owner login, staff roles and password protection.'; }
+      if (noLogin) noLogin.hidden = true;
+      if (box) box.hidden = true;
+      var tagD = $('#sideAccountTag'); if (tagD) tagD.textContent = 'Demo session';
+      var soD = $('#signOutBtn'); if (soD) soD.style.display = 'none';
+      $all('.owner-only').forEach(function (el) { el.hidden = false; });
+      $all('.admin-only').forEach(function (el) { el.hidden = false; });
+      var rnD = $('#roleNote'); if (rnD) { rnD.hidden = true; rnD.textContent = ''; }
+      return;
+    }
+    if (hintEl) hintEl.hidden = !a.hasAccount;
     var emailEl = $('#accountEmail'); if (emailEl) emailEl.textContent = a.hasAccount ? ((me.name ? me.name + ' - ' : '') + (me.email || a.email || 'your account') + (me.role ? ' (' + me.role + ')' : '')) : '';
-    var noLogin = $('#accountNoLogin'); if (noLogin) noLogin.hidden = !!a.hasAccount;
-    var box = $('#accountBox'); if (box) box.hidden = !a.hasAccount;
+    if (noLogin) noLogin.hidden = !!a.hasAccount;
+    if (box) box.hidden = !a.hasAccount;
     var tag = $('#sideAccountTag'); if (tag) tag.textContent = a.hasAccount ? ((me.name || me.email || 'Signed in') + (me.role && me.role !== 'owner' ? ' - ' + me.role : '')) : 'Local demo';
     var so = $('#signOutBtn'); if (so) so.style.display = a.hasAccount ? '' : 'none';
     var isOwner = !a.hasAccount || me.role === 'owner';

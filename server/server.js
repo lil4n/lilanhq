@@ -140,6 +140,7 @@ function sanitizeSettingsPatch(body) {
   const out = {};
   const strs = ['businessName', 'phone', 'tone', 'signature', 'rules', 'model', 'aiProvider', 'aiBaseUrl', 'businessEmail', 'address', 'currency', 'accent', 'bookingStart', 'bookingEnd', 'bookingDays', 'instagram', 'facebookPage', 'reviewLink', 'paymentLink'];
   for (const k of strs) if (typeof body[k] === 'string') out[k] = cleanStr(body[k], 2000);
+  if (typeof body.logo === 'string') out.logo = body.logo;
   if (typeof body.depositPercent === 'number' && Number.isFinite(body.depositPercent)) out.depositPercent = Math.round(body.depositPercent);
   if (body.clearAiKey === true) out.aiKey = '';
   else if (typeof body.aiKey === 'string' && body.aiKey.trim()) out.aiKey = body.aiKey.trim().slice(0, 200);
@@ -1139,7 +1140,7 @@ function createApp(opts) {
   }
 
   function serveStatic(req, res, pathname) {
-    const rel = pathname === '/' ? 'index.html' : (pathname === '/app' || pathname === '/app/' || pathname === '/demo' || pathname === '/demo/' ? 'app.html' : (pathname === '/enquiry' || pathname === '/enquiry/' ? 'enquiry.html' : (pathname === '/book' || pathname === '/book/' ? 'book.html' : (pathname === '/login' || pathname === '/login/' ? 'login.html' : (pathname === '/privacy' || pathname === '/privacy/' ? 'privacy.html' : (pathname === '/pilot' || pathname === '/pilot/' ? 'pilot.html' : pathname.replace(/^\/+/, '')))))));
+    const rel = pathname === '/' ? 'index.html' : (pathname === '/app' || pathname === '/app/' || pathname === '/demo' || pathname === '/demo/' ? 'app.html' : (pathname === '/enquiry' || pathname === '/enquiry/' ? 'enquiry.html' : (pathname === '/apply' || pathname === '/apply/' ? 'apply.html' : (pathname === '/book' || pathname === '/book/' ? 'book.html' : (pathname === '/login' || pathname === '/login/' ? 'login.html' : (pathname === '/privacy' || pathname === '/privacy/' ? 'privacy.html' : (pathname === '/pilot' || pathname === '/pilot/' ? 'pilot.html' : pathname.replace(/^\/+/, ''))))))));
     if (rel === 'favicon.ico') { res.writeHead(204); res.end(); return; }
     const file = path.resolve(PUBLIC_DIR, rel);
     if (!file.startsWith(path.resolve(PUBLIC_DIR) + path.sep) && file !== path.resolve(PUBLIC_DIR)) {
@@ -2023,7 +2024,7 @@ function createApp(opts) {
     }
 
     const authState = store.getAuth();
-    const publicRoutes = new Set(['health', 'auth/status', 'auth/setup', 'auth/login', 'public-info', 'intake', 'book/slots', 'book', 'webhooks/whatsapp', 'webhooks/meta']);
+    const publicRoutes = new Set(['health', 'auth/status', 'auth/setup', 'auth/login', 'public-info', 'intake', 'pilot-apply', 'book/slots', 'book', 'webhooks/whatsapp', 'webhooks/meta']);
     const isPublicRoute = publicRoutes.has(route) || route.indexOf('book/ics/') === 0 || route.indexOf('quote-public/') === 0;
     const me = currentAuth(req);
     const ctx = storeCtx.getStore();
@@ -2456,7 +2457,41 @@ function createApp(opts) {
     }
     if (method === 'GET' && route === 'public-info') {
       const s = store.getSettings();
-      return json(res, 200, { businessName: s.businessName || 'our business', phone: s.phone || '' });
+      return json(res, 200, { businessName: s.businessName || 'our business', phone: s.phone || '', logo: s.logo || '' });
+    }
+    if (method === 'POST' && route === 'pilot-apply') {
+      const body = await readBody(req);
+      if (typeof body.company === 'string' && body.company.trim()) return json(res, 200, { ok: true });
+      if (tooManyHits(intakeHits, 'pilot:' + clientKey(req), 5, 10 * 60 * 1000)) return json(res, 429, { error: 'Too many applications from this connection. Please try again in a few minutes.' });
+      const lim = { name: 80, businessName: 80, trade: 60, email: 120, phone: 40, area: 80, services: 1200, reviewLink: 300, hours: 200, message: 600 };
+      for (const k of Object.keys(lim)) if (tooLong(body[k], lim[k])) return json(res, 400, { error: 'One of the fields is too long (max ' + lim[k] + ' characters).' });
+      const name = cleanStr(body.name, 80);
+      const businessName = cleanStr(body.businessName, 80);
+      const email = cleanStr(body.email, 120).toLowerCase();
+      const phone = cleanStr(body.phone, 40);
+      if (name.length < 1) return json(res, 400, { error: 'Please enter your name.' });
+      if (businessName.length < 1) return json(res, 400, { error: 'Please enter your business name.' });
+      if (!EMAIL_RE.test(email)) return json(res, 400, { error: 'Please enter a valid email address.' });
+      if (phone.length < 5) return json(res, 400, { error: 'Please enter a phone or WhatsApp number.' });
+      const trade = cleanStr(body.trade, 60);
+      const area = cleanStr(body.area, 80);
+      const services = String(body.services || '').replace(/\r\n/g, '\n').trim().slice(0, 1200);
+      const reviewLink = cleanStr(body.reviewLink, 300);
+      const hours = cleanStr(body.hours, 200);
+      const message = cleanStr(body.message, 600);
+      const lines = [
+        'Pilot application from ' + name + ' (' + businessName + ')',
+        trade ? 'Trade: ' + trade : '',
+        area ? 'Area: ' + area : '',
+        'Email: ' + email,
+        'Phone / WhatsApp: ' + phone,
+        services ? 'Services & prices:\n' + services : '',
+        reviewLink ? 'Review link: ' + reviewLink : '',
+        hours ? 'Booking hours: ' + hours : '',
+        message ? 'Notes: ' + message : ''
+      ].filter(Boolean);
+      const lead = await addLeadRecord({ name: businessName, contact: email, source: 'Pilot application', message: lines.join('\n') });
+      return json(res, 201, { ok: true, leadId: lead.id });
     }
     if (method === 'POST' && route === 'intake') {
       const body = await readBody(req);
@@ -2701,8 +2736,12 @@ function createApp(opts) {
 
     if (method === 'PUT' && route === 'settings') {
       const body = await readBody(req);
-      // The public demo can edit the sample workspace, but never save AI keys / custom endpoints (no outbound calls from demo).
       if (isDemoCtx) { delete body.aiKey; delete body.aiBaseUrl; delete body.clearAiKey; delete body.aiProvider; }
+      if (body.logo !== undefined) {
+        if (typeof body.logo !== 'string') return json(res, 400, { error: 'Invalid logo.' });
+        if (body.logo.length > 400000) return json(res, 400, { error: 'Logo image is too large (max about 300 KB).' });
+        if (body.logo && !/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(body.logo)) return json(res, 400, { error: 'Logo must be a PNG, JPG or WEBP image.' });
+      }
       const strKeys = ['businessName', 'phone', 'tone', 'signature', 'rules', 'model', 'aiKey', 'businessEmail', 'address', 'currency', 'accent'];
       for (const k of strKeys) {
         if (body[k] !== undefined && typeof body[k] !== 'string') return json(res, 400, { error: 'Invalid value for ' + k + '.' });

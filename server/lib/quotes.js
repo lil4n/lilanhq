@@ -82,6 +82,8 @@ function quoteDocumentHtml(quote, settings) {
   const contactLine = [phone, email].filter(Boolean).join(' &middot; ');
   const bizSmall = [contactLine, address].filter(Boolean).join('<br>');
   const sig = esc(settings.signature || '');
+  const logo = String((settings && settings.logo) || '');
+  const logoHtml = /^data:image\/(png|jpeg|jpg|webp);base64,/i.test(logo) ? '<img class="biz-logo" src="' + logo + '" alt="">' : '';
   const rows = (quote.items || []).map((it) => (
     '<tr><td>' + esc(it.name) + '</td><td class="num">' + esc(it.qty) + '</td><td class="num">' + formatMoney(it.price, quote.currency) + '</td><td class="num">' + formatMoney(it.lineTotal, quote.currency) + '</td></tr>'
   )).join('');
@@ -112,7 +114,7 @@ function quoteDocumentHtml(quote, settings) {
     '.toolbar button{height:40px;padding:0 20px;border-radius:999px;border:none;background:#0b1426;color:#f5f8ff;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}\n' +
     '.sheet{max-width:820px;margin:18px auto 60px;background:#fff;border:1px solid rgba(15,28,56,.12);border-radius:18px;box-shadow:0 18px 40px -24px rgba(23,48,96,.28);padding:46px 48px 40px}\n' +
     '.top{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;flex-wrap:wrap}\n' +
-    '.biz{font-size:21px;font-weight:800;letter-spacing:-.03em}.biz small{display:block;margin-top:5px;font-size:12.5px;font-weight:500;color:#606b82;letter-spacing:0}\n' +
+    '.biz{font-size:21px;font-weight:800;letter-spacing:-.03em;display:flex;align-items:center;gap:10px}.biz-logo{height:42px;max-width:120px;object-fit:contain;border-radius:6px;flex:none}.biz small{display:block;margin-top:5px;font-size:12.5px;font-weight:500;color:#606b82;letter-spacing:0}\n' +
     '.doc-title{text-align:right}.doc-title h1{margin:0;font-size:34px;font-weight:800;letter-spacing:-.04em;line-height:1;color:#2563eb}.doc-title div{margin-top:7px;font-family:ui-monospace,Consolas,monospace;font-size:11px;letter-spacing:.12em;color:#606b82}\n' +
     '.meta{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-top:34px;padding-top:24px;border-top:1px solid rgba(15,28,56,.12)}\n' +
     '.label{font-family:ui-monospace,Consolas,monospace;font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:#8a94a9;margin-bottom:7px}\n' +
@@ -140,7 +142,7 @@ function quoteDocumentHtml(quote, settings) {
     '</style>\n</head>\n<body>\n' +
     '<div class="toolbar"><a href="/app#quotes">&larr; Back to dashboard</a><button type="button" onclick="window.print()">Print / Save as PDF</button></div>\n' +
     '<div class="sheet">\n' +
-    '  <div class="top"><div class="biz">' + biz + (bizSmall ? '<small>' + bizSmall + '</small>' : '') + '</div>' +
+    '  <div class="top"><div class="biz">' + logoHtml + '<span>' + biz + (bizSmall ? '<small>' + bizSmall + '</small>' : '') + '</span></div>' +
     '<div class="doc-title"><h1>QUOTE</h1><div>' + esc(quote.ref) + '</div></div></div>\n' +
     '  <div class="meta"><div><div class="label">Prepared for</div><div class="val">' + esc(quote.customerName) + (quote.customerEmail ? '<div class="sub">' + esc(quote.customerEmail) + '</div>' : '') + '</div></div>' +
     '<div><div class="label">Date</div><div class="val">' + fmtDate(quote.createdAt) + '</div></div>' +

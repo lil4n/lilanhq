@@ -146,6 +146,13 @@
   html[data-theme="dark"] .icon-sun { display: block; }
   html[data-theme="dark"] .icon-moon { display: none; }
   .biz-card { border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: var(--card); display: flex; gap: 10px; align-items: center; }
+  .biz-avatar { overflow: hidden; }
+  .biz-logo-avatar { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .qp-biz { display: flex; align-items: center; gap: 8px; }
+  .qp-logo { height: 34px; max-width: 100px; object-fit: contain; border-radius: 5px; flex: none; }
+  .logo-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .logo-preview { width: 68px; height: 46px; border: 1px dashed var(--line-strong); border-radius: 10px; display: grid; place-items: center; overflow: hidden; background: var(--bg); font-size: 10px; color: var(--muted); flex: none; }
+  .logo-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
   .biz-avatar { width: 36px; height: 36px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink); display: grid; place-items: center; font-weight: 700; font-size: 12px; flex: none; letter-spacing: .02em; }
   .biz-name { font-size: 13px; font-weight: 650; letter-spacing: -.012em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
   .biz-mode { margin-top: 3px; font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -882,6 +889,7 @@
           <p>Every lead, quote, invoice and reminder grouped by customer &mdash; search by name, phone or email and win them back.</p>
         </div>
         <div class="header-actions">
+          <button class="btn btn-ghost btn-sm" type="button" id="custExportBtn">Export CSV</button>
           <input class="input" id="custSearch" type="search" placeholder="Search name, phone or email" aria-label="Search customers" style="min-width:220px">
         </div>
       </div>
@@ -1017,6 +1025,16 @@
             <div class="field">
               <label class="lbl" for="set-businessName">Business name</label>
               <input class="input" id="set-businessName" type="text" maxlength="80" required>
+            </div>
+            <div class="field">
+              <span class="lbl">Business logo <span style="font-weight:500;color:var(--muted)">(shown on quotes, invoices and public pages)</span></span>
+              <div class="logo-row">
+                <span class="logo-preview" id="logoPreview"><img id="logoPreviewImg" alt="" hidden><span id="logoPreviewPh">No logo yet</span></span>
+                <button class="btn btn-ghost btn-sm" type="button" id="logoPickBtn">Upload logo</button>
+                <button class="btn btn-quiet btn-sm" type="button" id="logoRemoveBtn" hidden>Remove</button>
+                <input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp" hidden>
+              </div>
+              <p class="fine" style="text-align:left;margin-top:6px">PNG, JPG or WEBP &mdash; resized automatically to 256px and shown on quotes, invoices, the booking and enquiry pages and the public quote/invoice links.</p>
             </div>
             <div class="row-2">
               <div class="field">
@@ -2166,6 +2184,11 @@
         chase.push({ module: 'leads', id: l.id, avatar: initials(l.name), title: 'Chase ' + l.name + ' for a review', meta: 'Review request sent ' + timeAgo(l.reviewRequestedAt), go: 'Chase' });
       }
     });
+    (state.invoices || []).forEach(function (inv) {
+      if (inv.status !== 'paid' && inv.dueAt && now > inv.dueAt) {
+        chase.push({ module: 'invoices', id: inv.id, avatar: initials(inv.customerName), title: 'Chase invoice ' + inv.ref + ' - ' + inv.customerName, meta: money(inv.total, inv.currency) + ' \u00b7 due ' + fmtDate(inv.dueAt), go: 'Chase' });
+      }
+    });
     (state.reminders || []).forEach(function (r) {
       if (!r.doneAt && r.dueAt && now >= r.dueAt) {
         chase.push({ module: 'customers', id: r.id, avatar: initials(r.customerName), title: 'Service reminder: ' + r.customerName, meta: (r.note || 'Service due') + ' \u00b7 due ' + fmtDate(r.dueAt), go: 'Chase' });
@@ -2215,8 +2238,8 @@
       { done: ((st.reviews.posted || 0) + (st.emails.sent || 0) + (st.leads.contacted || 0)) > 0, label: 'Approve your first reply' },
       { done: state.quotes.some(function (q) { return q.status === 'accepted' || q.status === 'sent'; }), label: 'Send or accept a quote' }
     ];
-    var chaseMod = d.chase.some(function (x) { return x.module === 'leads'; }) ? 'leads' : (d.chase.some(function (x) { return x.module === 'quotes'; }) ? 'quotes' : (d.chase.some(function (x) { return x.module === 'customers'; }) ? 'customers' : 'leads'));
-    var chaseLabel = chaseMod === 'leads' ? 'Leads' : (chaseMod === 'quotes' ? 'Quotes' : 'Customers');
+    var chaseMod = d.chase.some(function (x) { return x.module === 'leads'; }) ? 'leads' : (d.chase.some(function (x) { return x.module === 'quotes'; }) ? 'quotes' : (d.chase.some(function (x) { return x.module === 'invoices'; }) ? 'invoices' : (d.chase.some(function (x) { return x.module === 'customers'; }) ? 'customers' : 'leads')));
+    var chaseLabel = chaseMod === 'leads' ? 'Leads' : (chaseMod === 'quotes' ? 'Quotes' : (chaseMod === 'invoices' ? 'Invoices' : 'Customers'));
     body.innerHTML = '<div class="today-top">' +
       '<div class="today-card today-reply"><div class="today-head"><span class="today-num">1</span><h3>Reply now</h3><span class="today-count">' + d.reply.length + '</span></div>' +
       '<p class="today-sub">New reviews, emails and leads waiting for a draft to be approved.</p>' +
@@ -2240,6 +2263,7 @@
         else if (mod === 'emails') { selected.emails = id; emailFilter = 'all'; }
         else if (mod === 'leads') { selected.leads = id; leadStage = 'all'; }
         else if (mod === 'quotes') selected.quotes = id;
+        else if (mod === 'invoices') selected.invoices = id;
         else if (mod === 'customers') { window.__custSelected = null; }
         setTab(mod);
         renderAll();
@@ -2498,7 +2522,7 @@
     var s = state.settings || {};
     var name = s.businessName || 'Your business';
     var bn = $('#bizName'); if (bn) bn.textContent = name;
-    var ba = $('#bizAvatar'); if (ba) ba.textContent = initials(name);
+    var ba = $('#bizAvatar'); if (ba) { if (s.logo && /^data:image\//.test(s.logo)) ba.innerHTML = '<img class="biz-logo-avatar" src="' + esc(s.logo) + '" alt="">'; else ba.textContent = initials(name); }
     var bm = $('#bizMode'); var bt = $('#bizModeTxt');
     if (bm) bm.classList.toggle('on', !!s.hasKey);
     if (bt) bt.textContent = s.hasKey ? 'AI drafts on' : 'Smart replies';
@@ -2879,6 +2903,14 @@
       var when = bS.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + String(bS.getHours()).padStart(2, '0') + ':' + String(bS.getMinutes()).padStart(2, '0') + ' - ' + String(bE.getHours()).padStart(2, '0') + ':' + String(bE.getMinutes()).padStart(2, '0');
       out += '<div class="booking-box"><div class="bb-main"><b>' + esc(l.booking.service || 'Appointment') + '</b><span>Booked for ' + esc(when) + '</span></div>' +
         '<div class="bb-actions"><a href="' + esc(googleCalUrl(l.booking)) + '" target="_blank" rel="noopener">Add to Google Calendar</a><a href="/api/book/ics/' + encodeURIComponent(l.id) + '">Download .ics</a></div></div>';
+      var bkPhone = phoneDigits(l.contact);
+      var bkEmail = /@/.test(String(l.contact || '')) ? String(l.contact) : '';
+      if (bkPhone || bkEmail) {
+        out += '<div class="actions" style="margin-top:10px">' +
+          (bkPhone ? '<button class="btn btn-solid btn-sm" id="leadOnMyWayBtn" type="button">On my way text</button><a class="btn btn-ghost btn-sm" id="leadApptWaBtn" href="#" target="_blank" rel="noopener">WhatsApp</a>' : '') +
+          (bkEmail ? '<a class="btn btn-ghost btn-sm" id="leadConfirmMailBtn" href="#" target="_blank" rel="noopener">Email confirmation</a>' : '') +
+        '</div>';
+      }
     }
 
     var gmailLead = !!l.gmailMessageId;
@@ -3072,6 +3104,35 @@
     if (rvWa) { var digits = String(cur.contact || '').replace(/[^\d]/g, ''); if (digits.length >= 7 && digits.length <= 15) { rvWa.href = 'https://wa.me/' + digits + '?text=' + encodeURIComponent(rvText); rvWa.hidden = false; } else rvWa.hidden = true; }
     var rvMail = $('#leadReviewMailBtn');
     if (rvMail) { var em = /@/.test(cur.contact || '') ? cur.contact : ''; if (em) { rvMail.href = gmailComposeUrl(em, 'A quick favour', rvText); rvMail.target = '_blank'; rvMail.rel = 'noopener'; rvMail.hidden = false; } else rvMail.hidden = true; }
+    if (cur.booking) {
+      var omwBtn = $('#leadOnMyWayBtn');
+      var bkDigits = phoneDigits(cur.contact);
+      var bStart = new Date(cur.booking.start);
+      var bTime = String(bStart.getHours()).padStart(2, '0') + ':' + String(bStart.getMinutes()).padStart(2, '0');
+      var s0 = state.settings || {};
+      var first0 = String(cur.name || '').trim().split(/\s+/)[0] || 'there';
+      var omwText = 'Hi ' + first0 + ", I'm on my way for " + (cur.booking.service || 'your appointment') + ' at ' + bTime + '. See you soon! - ' + (s0.signature || s0.businessName || '');
+      if (omwBtn) omwBtn.addEventListener('click', async function () {
+        if (state.sms && state.sms.canText && bkDigits) {
+          omwBtn.disabled = true; omwBtn.textContent = 'Sending...';
+          try {
+            var res = await api('/api/leads/' + encodeURIComponent(cur.id) + '/sms', { method: 'POST', body: { text: omwText } });
+            state = res.state; toast('On my way text sent to ' + cur.name); renderAll();
+          } catch (e) { toast(e.message); if (omwBtn) { omwBtn.disabled = false; omwBtn.textContent = 'On my way text'; } }
+        } else {
+          copyText(omwText, 'On my way message copied - paste into SMS or WhatsApp');
+        }
+      });
+      var waA = $('#leadApptWaBtn');
+      if (waA && bkDigits) waA.href = 'https://wa.me/' + bkDigits + '?text=' + encodeURIComponent(omwText);
+      var cmBtn = $('#leadConfirmMailBtn');
+      if (cmBtn) cmBtn.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        var when2 = bStart.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + ' at ' + bTime;
+        var body = 'Hi ' + first0 + ',\n\nJust confirming your ' + (cur.booking.service || 'appointment') + ' with ' + (s0.businessName || 'us') + ' on ' + when2 + '.\n\nIf you need to change it, just reply to this email or message us on ' + (s0.phone || 'our number') + '.\n\nThanks,\n' + (s0.signature || s0.businessName || '');
+        openGmailCompose(cur.contact, 'Appointment confirmed - ' + when2, body);
+      });
+    }
   }
 
   async function onLeadReviewDraft() {
@@ -3328,7 +3389,7 @@
       '<div class="detail-meta"><span>' + esc(q.customerEmail || '') + '</span><span>&middot;</span><span>' + timeAgo(q.createdAt) + '</span>' + (q.signatureName ? '<span>&middot;</span><span>Signed by ' + esc(q.signatureName) + ' ' + timeAgo(q.signatureAt) + '</span>' : '') + '</div></div>' +
       '<div class="detail-head-right"><span class="badge2 ' + quoteStatusClass(q.status) + '">' + quoteStatusLabel(q.status) + '</span></div></div>' +
       '<div class="quote-paper">' +
-        '<div class="qp-top"><div class="qp-biz">' + esc(s.businessName || 'Your business') + (s.phone ? '<small>' + esc(s.phone) + '</small>' : '') + '</div>' +
+        '<div class="qp-top"><div class="qp-biz">' + ((s.logo && /^data:image\//.test(s.logo)) ? '<img class="qp-logo" src="' + esc(s.logo) + '" alt="">' : '') + '<span>' + esc(s.businessName || 'Your business') + (s.phone ? '<small>' + esc(s.phone) + '</small>' : '') + '</span></div>' +
         '<div class="qp-title"><b>QUOTE</b><span>' + esc(q.ref) + '</span></div></div>' +
         '<div class="qp-meta"><div><div class="lbl2">Prepared for</div><div class="val2">' + esc(q.customerName) + '<small>' + esc(q.customerEmail || '') + '</small></div></div>' +
         '<div><div class="lbl2">Date</div><div class="val2">' + fmtDate(q.createdAt) + '</div></div>' +
@@ -3736,6 +3797,22 @@
       var rm = $('#custReengageMailBtn'); if (rm) rm.addEventListener('click', function () { var b = $('#custReengageBox'); openGmailCompose(cur.email, 'Checking in', b ? b.value : ''); });
     }
   }
+  function exportCustomersCsv() {
+    var list = buildCustomers();
+    if (!list.length) { toast('No customers to export yet.'); return; }
+    var rows = [['Name', 'Email', 'Phone', 'Quotes', 'Invoices', 'Paid total', 'Unpaid total', 'Open quotes', 'Last activity'].join(',')];
+    list.forEach(function (c) {
+      rows.push([c.name || '', c.email || '', c.phone || '', String(c.quotes.length), String(c.invoices.length), String(c.paid), String(c.unpaid), String(c.openQuotes), c.lastAt ? new Date(c.lastAt).toISOString().slice(0, 10) : ''].map(csvEscape).join(','));
+    });
+    try {
+      var blob = new Blob([rows.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a'); a.href = url; a.download = 'lilanhq-customers.csv';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+      toast('Exported ' + list.length + ' customers to CSV');
+    } catch (e) { toast('Could not export CSV in this browser.'); }
+  }
   async function onAddReminder(name, email, note) {
     var months = window.prompt('Remind in how many months? (1-24)', '6');
     if (months === null) return;
@@ -3862,7 +3939,7 @@
       '<div class="detail-meta"><span>' + esc(inv.customerEmail || '') + '</span><span>&middot;</span><span>' + timeAgo(inv.createdAt) + '</span></div></div>' +
       '<div class="detail-head-right"><span class="badge2 ' + invoiceStatusClass(inv) + '">' + invoiceStatusLabel(inv) + '</span></div></div>' +
       '<div class="quote-paper">' +
-        '<div class="qp-top"><div class="qp-biz">' + esc(s.businessName || 'Your business') + (s.phone ? '<small>' + esc(s.phone) + '</small>' : '') + '</div>' +
+        '<div class="qp-top"><div class="qp-biz">' + ((s.logo && /^data:image\//.test(s.logo)) ? '<img class="qp-logo" src="' + esc(s.logo) + '" alt="">' : '') + '<span>' + esc(s.businessName || 'Your business') + (s.phone ? '<small>' + esc(s.phone) + '</small>' : '') + '</span></div>' +
         '<div class="qp-title"><b style="color:var(--green)">INVOICE</b><span>' + esc(inv.ref) + '</span></div></div>' +
         '<div class="qp-meta"><div><div class="lbl2">Billed to</div><div class="val2">' + esc(inv.customerName) + '<small>' + esc(inv.customerEmail || '') + '</small></div></div>' +
         '<div><div class="lbl2">Date</div><div class="val2">' + fmtDate(inv.createdAt) + '</div></div>' +
@@ -5050,12 +5127,65 @@
     var sms = state.sms || {};
     var sf = $('#sms-from'); if (sf && document.activeElement !== sf) sf.value = sms.from || '';
     var st = $('#sms-to'); if (st && document.activeElement !== st) st.value = sms.to || '';
+    applyLogoPreview();
     renderAccountUi();
     renderSmsUi();
     renderChannelsUi();
     renderGbpUi();
     if (!(state.account && state.account.hasAccount) || me.role === 'owner') { loadStaff(); }
     if (!(state.account && state.account.hasAccount) || me.role === 'owner') { loadBackups(); }
+  }
+
+  function applyLogoPreview() {
+    var s = state.settings || {};
+    var img = $('#logoPreviewImg'); var ph = $('#logoPreviewPh');
+    if (s.logo) { if (img) { img.src = s.logo; img.hidden = false; } if (ph) ph.hidden = true; }
+    else { if (img) { img.hidden = true; img.removeAttribute('src'); } if (ph) ph.hidden = false; }
+    var rb = $('#logoRemoveBtn'); if (rb) rb.hidden = !s.logo;
+  }
+  async function onLogoFile() {
+    var fi = $('#logoFile');
+    var f = fi && fi.files && fi.files[0];
+    if (!f) return;
+    if (!/^image\/(png|jpeg|jpg|webp)$/i.test(f.type) && !/\.(png|jpe?g|webp)$/i.test(f.name)) { toast('Pick a PNG, JPG or WEBP image.'); fi.value = ''; return; }
+    if (f.size > 4 * 1024 * 1024) { toast('That image is too large (max 4 MB).'); fi.value = ''; return; }
+    var reader = new FileReader();
+    reader.onerror = function () { toast('Could not read that file.'); if (fi) fi.value = ''; };
+    reader.onload = function () {
+      var srcData = String(reader.result || '');
+      var img = new Image();
+      img.onload = async function () {
+        try {
+          var max = 256;
+          var w = img.naturalWidth || 256, h = img.naturalHeight || 256;
+          var scale = Math.min(1, max / Math.max(w, h));
+          var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+          var c = document.createElement('canvas'); c.width = cw; c.height = ch;
+          var ctx = c.getContext('2d');
+          ctx.clearRect(0, 0, cw, ch);
+          ctx.drawImage(img, 0, 0, cw, ch);
+          var dataUrl = c.toDataURL('image/png');
+          var res = await api('/api/settings', { method: 'PUT', body: { logo: dataUrl } });
+          state = res.state;
+          renderAll();
+          toast('Logo updated');
+        } catch (e) { toast(e.message); }
+        var fi2 = $('#logoFile'); if (fi2) fi2.value = '';
+        applyLogoPreview();
+      };
+      img.onerror = function () { toast('Could not read that image.'); if (fi) fi.value = ''; };
+      img.src = srcData;
+    };
+    reader.readAsDataURL(f);
+  }
+  async function onLogoRemove() {
+    try {
+      var res = await api('/api/settings', { method: 'PUT', body: { logo: '' } });
+      state = res.state;
+      renderAll();
+      applyLogoPreview();
+      toast('Logo removed');
+    } catch (e) { toast(e.message); }
   }
 
   async function onSaveProfile(ev) {
@@ -5757,6 +5887,7 @@
     ['#invoiceSvcNewName', '#invoiceSvcNewPrice'].forEach(function (sel) { var el = $(sel); if (el) el.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); addServiceFromModal('invoice'); } }); });
     var cs = $('#custSearch');
     if (cs) cs.addEventListener('input', function () { window.__custSearch = cs.value; renderCustomers(); });
+    var ce = $('#custExportBtn'); if (ce) ce.addEventListener('click', exportCustomersCsv);
     $('#priceListBtn2').addEventListener('click', openPriceModal);
     $('#invoiceForm').addEventListener('submit', onInvoiceSubmit);
     $('#invoiceCancel').addEventListener('click', closeAllModals);
@@ -5771,6 +5902,9 @@
     $('#exportCsvBtn').addEventListener('click', exportDocsCsv);
 
     $('#profileForm').addEventListener('submit', onSaveProfile);
+    var lp = $('#logoPickBtn'); if (lp) lp.addEventListener('click', function () { var f = $('#logoFile'); if (f) f.click(); });
+    var lf = $('#logoFile'); if (lf) lf.addEventListener('change', onLogoFile);
+    var lr = $('#logoRemoveBtn'); if (lr) lr.addEventListener('click', onLogoRemove);
     $('#saveAiBtn').addEventListener('click', onSaveAi);
     $('#aiProvider').addEventListener('change', function () { updateAiProviderUi(true); });
     $('#removeKeyBtn').addEventListener('click', onRemoveKey);

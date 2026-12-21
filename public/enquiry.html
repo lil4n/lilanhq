@@ -22,6 +22,7 @@
   .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; letter-spacing: -.025em; margin-bottom: 16px; padding: 0 4px; }
   .brand .mark { width: 28px; height: 28px; flex: none; }
   .brand .mark svg { width: 100%; height: 100%; display: block; }
+  .brand .biz-logo { height: 30px; max-width: 100px; object-fit: contain; border-radius: 6px; flex: none; }
   .brand .hq { background: var(--ink); color: #fff; font-size: 9px; font-weight: 800; letter-spacing: .06em; padding: 3px 5.5px; border-radius: 5.5px; margin-left: 2px; display: inline-block; line-height: 1; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); padding: 28px 26px; }
   .eyebrow { font-family: ui-monospace, Consolas, monospace; font-size: 9.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
@@ -100,6 +101,17 @@
     business = info.businessName;
     document.title = 'Send an enquiry - ' + business;
     document.getElementById('formTitle').textContent = 'How can we help at ' + business + '?';
+    if (info.logo) {
+      var br = document.querySelector('.brand');
+      if (br) {
+        br.innerHTML = '';
+        var limg = document.createElement('img');
+        limg.src = info.logo; limg.alt = ''; limg.className = 'biz-logo';
+        var lsp = document.createElement('span');
+        lsp.textContent = business;
+        br.appendChild(limg); br.appendChild(lsp);
+      }
+    }
   }).catch(function () {});
 
   var form = document.getElementById('enquiryForm');

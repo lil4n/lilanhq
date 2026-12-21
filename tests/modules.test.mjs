@@ -208,6 +208,7 @@ async function withServer(fn) {
   try {
     await fn(base);
   } finally {
+    if (server.closeAllConnections) server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
     if (prevKey !== undefined) process.env.REVIEW_AI_KEY = prevKey;
     fs.rmSync(dataDir, { recursive: true, force: true });
@@ -2909,5 +2910,70 @@ test('Round 11: Tennis Lilan demo preset, trade-aware demo reset, editable price
     const inv = await sendJson(base, '/api/invoices', 'POST', { customerName: 'Custom Client', customerEmail: 'custom@example.com', notes: '', items: [{ custom: true, name: 'Grip replacement', price: 8, qty: 3 }] });
     assert.equal(inv.res.status, 201);
     assert.equal(inv.data.invoice.total, 24);
+  });
+});
+
+test('Round 12: pilot application form, business logo on documents/public info, /apply page and links', async () => {
+  await withServer(async (base) => {
+    const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+    // /apply page + links
+    const applyPage = await fetch(base + '/apply');
+    assert.equal(applyPage.status, 200);
+    const applyHtml = await applyPage.text();
+    assert.ok(applyHtml.includes('Apply for the free pilot') && applyHtml.includes('/api/pilot-apply'));
+    const pilotHtml = await (await fetch(base + '/pilot')).text();
+    assert.ok(pilotHtml.includes('href="/apply"'));
+    const landingHtml = await (await fetch(base + '/')).text();
+    assert.ok(landingHtml.includes('href="/apply"'));
+    // Pilot application -> lead in the workspace
+    const before = await (await fetch(base + '/api/state')).json();
+    const valid = await sendJson(base, '/api/pilot-apply', 'POST', { name: 'Emma Wilson', businessName: 'Wilson Plumbing', trade: 'Plumber', area: 'Dublin', email: 'emma@example.com', phone: '+353871234567', services: 'Call-out 60\nBoiler service 90', reviewLink: 'https://g.page/r/x/review', hours: 'Mon-Fri 9-5', message: 'Want a booking page too.' });
+    assert.equal(valid.res.status, 201);
+    const st = await (await fetch(base + '/api/state')).json();
+    assert.equal(st.leads.length, before.leads.length + 1);
+    const appLead = st.leads.find((l) => l.source === 'Pilot application');
+    assert.ok(appLead, 'pilot application creates a lead');
+    assert.equal(appLead.name, 'Wilson Plumbing');
+    assert.equal(appLead.contact, 'emma@example.com');
+    assert.match(appLead.message, /Call-out 60/);
+    assert.match(appLead.message, /Mon-Fri 9-5/);
+    assert.match(appLead.message, /\+353871234567/);
+    // Honeypot silently accepted, no lead
+    const hp = await sendJson(base, '/api/pilot-apply', 'POST', { name: 'Bot', businessName: 'Bot Co', email: 'bot@example.com', phone: '123456789', company: 'spam' });
+    assert.equal(hp.res.status, 200);
+    const st2 = await (await fetch(base + '/api/state')).json();
+    assert.equal(st2.leads.length, st.leads.length);
+    // Validation
+    assert.equal((await sendJson(base, '/api/pilot-apply', 'POST', { name: '', businessName: 'X', email: 'a@b.com', phone: '123456789' })).res.status, 400);
+    assert.equal((await sendJson(base, '/api/pilot-apply', 'POST', { name: 'A', businessName: 'X', email: 'bad', phone: '123456789' })).res.status, 400);
+    assert.equal((await sendJson(base, '/api/pilot-apply', 'POST', { name: 'A', businessName: 'X', email: 'a@b.com', phone: '1' })).res.status, 400);
+    // Rate limit: 5 hits per 10 minutes from one IP (1 valid + 3 invalid = 4 so far; honeypot is not counted)
+    assert.equal((await sendJson(base, '/api/pilot-apply', 'POST', { name: 'A', businessName: 'X', email: 'bad', phone: '123456789' })).res.status, 400);
+    const blocked = await sendJson(base, '/api/pilot-apply', 'POST', { name: 'A', businessName: 'X', email: 'a@b.com', phone: '123456789' });
+    assert.equal(blocked.res.status, 429);
+    // Logo: validation, save, public-info, public quote and invoice pages
+    assert.equal((await sendJson(base, '/api/settings', 'PUT', { logo: 'not-an-image' })).res.status, 400);
+    assert.equal((await sendJson(base, '/api/settings', 'PUT', { logo: 'data:image/png;base64,' + 'A'.repeat(400100) })).res.status, 400);
+    assert.equal((await sendJson(base, '/api/settings', 'PUT', { logo: 123 })).res.status, 400);
+    const saveLogo = await sendJson(base, '/api/settings', 'PUT', { logo: PNG });
+    assert.equal(saveLogo.res.status, 200);
+    assert.equal(saveLogo.data.settings.logo, PNG);
+    const info = await (await fetch(base + '/api/public-info')).json();
+    assert.equal(info.logo, PNG);
+    const st0 = await (await fetch(base + '/api/state')).json();
+    const svc = st0.catalogue[0];
+    const q = await sendJson(base, '/api/quotes', 'POST', { customerName: 'Logo Customer', customerEmail: 'logo@example.com', notes: '', items: [{ id: svc.id, qty: 1 }] });
+    await sendJson(base, '/api/quotes/' + q.data.quote.id + '/send', 'POST', {});
+    const qHtml = await (await fetch(base + '/quote/' + q.data.quote.id)).text();
+    assert.ok(qHtml.includes('<img class="biz-logo" src="' + PNG + '"'), 'logo shown on public quote page');
+    const acc = await sendJson(base, '/api/quote-public/' + q.data.quote.id + '/accept', 'POST', { name: 'Logo Customer' });
+    assert.equal(acc.res.status, 200);
+    const iHtml = await (await fetch(base + '/invoice/' + acc.data.invoice.id)).text();
+    assert.ok(iHtml.includes('<img class="biz-logo" src="' + PNG + '"'), 'logo shown on public invoice page');
+    // Remove logo
+    const rm = await sendJson(base, '/api/settings', 'PUT', { logo: '' });
+    assert.equal(rm.res.status, 200);
+    assert.equal(rm.data.settings.logo, '');
+    assert.equal((await (await fetch(base + '/api/public-info')).json()).logo, '');
   });
 });

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LilanHQ — Outreach tracker</title>
+<style>
+  * { box-sizing: border-box; }
+  :root { --bg:#f4f3ef; --card:#fff; --ink:#0b1322; --muted:#606b82; --line:rgba(15,28,56,.12); --accent:#2563eb; --green:#16a34a; --red:#b91c1c; --amber:#b45309; --soft:rgba(37,99,235,.09); }
+  body { margin:0; font-family:"Inter","Segoe UI",ui-sans-serif,system-ui,Arial,sans-serif; background:var(--bg); color:var(--ink); -webkit-font-smoothing:antialiased; }
+  .wrap { max-width:1120px; margin:0 auto; padding:26px 18px 60px; }
+  h1 { margin:0 0 4px; font-size:26px; letter-spacing:-.035em; }
+  .sub { color:var(--muted); font-size:13.5px; margin:0 0 18px; }
+  .stats { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; margin-bottom:16px; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; }
+  .stat b { display:block; font-size:22px; letter-spacing:-.03em; }
+  .stat span { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:16px; }
+  .add { display:grid; grid-template-columns: 1.4fr 1fr 1fr 1.2fr 1fr 1fr 1.2fr auto; gap:8px; align-items:end; }
+  .add .f { display:flex; flex-direction:column; gap:4px; }
+  .add label { font-size:10.5px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.06em; }
+  input, select, textarea { width:100%; border:1px solid rgba(15,28,56,.2); border-radius:9px; padding:8px 10px; font:inherit; font-size:13.5px; background:var(--bg); color:var(--ink); }
+  button { font:inherit; cursor:pointer; border:none; border-radius:999px; padding:9px 16px; font-weight:600; font-size:13px; }
+  .btn { background:var(--ink); color:#fff; white-space:nowrap; }
+  .btn-ghost { background:transparent; color:var(--ink); border:1px solid rgba(15,28,56,.2); }
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; min-width:900px; }
+  th { text-align:left; font-size:10.5px; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); font-weight:600; padding:0 8px 8px; }
+  td { padding:8px; border-top:1px solid var(--line); vertical-align:middle; font-size:13px; }
+  td input, td select { font-size:13px; padding:7px 8px; }
+  .status-Sent { color:var(--muted); }
+  .status-Followup { color:var(--amber); font-weight:600; }
+  .status-Replied { color:var(--accent); font-weight:600; }
+  .status-Interested { color:var(--green); font-weight:600; }
+  .status-Pilot { color:var(--green); font-weight:700; }
+  .status-No { color:var(--red); }
+  .empty { text-align:center; padding:26px; color:var(--muted); font-size:13.5px; }
+  .tools { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .fine { color:var(--muted); font-size:11.5px; margin-top:8px; }
+  @media (max-width: 860px) { .stats { grid-template-columns:repeat(2,minmax(0,1fr)); } .add { grid-template-columns:1fr 1fr; } .add .btn { grid-column:span 2; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Outreach tracker</h1>
+  <p class="sub">Log who you messaged, when to follow up and what they said. Saved in this browser (localStorage) — export a CSV backup any time. Send 8–10 a day max, one follow-up after 2–3 days, stop if they say no.</p>
+
+  <div class="stats">
+    <div class="stat"><b id="stTotal">0</b><span>Businesses</span></div>
+    <div class="stat"><b id="stSent">0</b><span>Messages sent</span></div>
+    <div class="stat"><b id="stDue">0</b><span>Follow-ups due</span></div>
+    <div class="stat"><b id="stReplies">0</b><span>Replied</span></div>
+    <div class="stat"><b id="stYes">0</b><span>Pilot yes</span></div>
+  </div>
+
+  <div class="card">
+    <div class="add">
+      <div class="f"><label for="f-business">Business</label><input id="f-business" type="text" maxlength="80" placeholder="e.g. Riverstone Plumbing"></div>
+      <div class="f"><label for="f-trade">Trade</label><input id="f-trade" type="text" maxlength="40" placeholder="Plumber"></div>
+      <div class="f"><label for="f-channel">Channel</label><select id="f-channel"><option>WhatsApp</option><option>Instagram</option><option>Email</option><option>Facebook</option><option>In person</option></select></div>
+      <div class="f"><label for="f-contact">Contact</label><input id="f-contact" type="text" maxlength="120" placeholder="number / @handle / email"></div>
+      <div class="f"><label for="f-sent">Sent on</label><input id="f-sent" type="date"></div>
+      <div class="f"><label for="f-follow">Follow up</label><input id="f-follow" type="date"></div>
+      <div class="f"><label for="f-notes">Notes</label><input id="f-notes" type="text" maxlength="200" placeholder="e.g. owner replied, asked price"></div>
+      <button class="btn" type="button" id="addBtn">+ Add</button>
+    </div>
+    <p class="fine">Tip: follow-up date defaults to 3 days after “sent”. Status “Follow-up due” appears automatically when that date passes.</p>
+  </div>
+
+  <div class="card">
+    <div class="tools">
+      <b style="font-size:14px">Prospects</b>
+      <div>
+        <button class="btn-ghost" type="button" id="exportBtn">Export CSV</button>
+        <button class="btn-ghost" type="button" id="clearBtn">Clear all</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Business</th><th>Trade</th><th>Channel</th><th>Contact</th><th>Sent</th><th>Follow up</th><th>Status</th><th>Notes</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="empty">No prospects yet — add the first business above.</div>
+    <p class="fine" id="saveState">Saved locally in this browser.</p>
+  </div>
+</div>
+<script>
+(function () {
+  var KEY = 'lhq-outreach-v1';
+  var memory = null;
+  var rows = [];
+  function load() {
+    try { var raw = localStorage.getItem(KEY); rows = raw ? JSON.parse(raw) : []; } catch (e) { rows = memory || []; }
+    if (!Array.isArray(rows)) rows = [];
+  }
+  function save() {
+    memory = rows;
+    try { localStorage.setItem(KEY, JSON.stringify(rows)); document.getElementById('saveState').textContent = 'Saved locally in this browser.'; }
+    catch (e) { document.getElementById('saveState').textContent = 'Saving is blocked in this browser — use Export CSV to keep a copy.'; }
+  }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function addDays(iso, n) { var d = iso ? new Date(iso + 'T12:00:00') : new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function effStatus(r) {
+    if (r.status && r.status !== 'Sent') return r.status;
+    var t = today();
+    if (r.followUp && r.followUp <= t) return 'Followup';
+    return 'Sent';
+  }
+  var LABEL = { Sent: 'Sent', Followup: 'Follow-up due', Replied: 'Replied', Interested: 'Interested', Pilot: 'Pilot yes', No: 'No' };
+  function render() {
+    var body = document.getElementById('rows');
+    var t = today();
+    body.innerHTML = rows.map(function (r, i) {
+      var st = effStatus(r);
+      var opts = ['Sent', 'Followup', 'Replied', 'Interested', 'Pilot', 'No'].map(function (k) { return '<option value="' + k + '"' + (st === k ? ' selected' : '') + '>' + LABEL[k] + '</option>'; }).join('');
+      return '<tr>' +
+        '<td><input data-i="' + i + '" data-k="business" value="' + esc(r.business || '') + '"></td>' +
+        '<td><input data-i="' + i + '" data-k="trade" value="' + esc(r.trade || '') + '" style="width:90px"></td>' +
+        '<td><select data-i="' + i + '" data-k="channel">' + ['WhatsApp', 'Instagram', 'Email', 'Facebook', 'In person'].map(function (c) { return '<option' + (r.channel === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></td>' +
+        '<td><input data-i="' + i + '" data-k="contact" value="' + esc(r.contact || '') + '"></td>' +
+        '<td><input data-i="' + i + '" data-k="sent" type="date" value="' + esc(r.sent || '') + '"></td>' +
+        '<td><input data-i="' + i + '" data-k="followUp" type="date" value="' + esc(r.followUp || '') + '" style="' + (st === 'Followup' ? 'border-color:#b45309' : '') + '"></td>' +
+        '<td><select data-i="' + i + '" data-k="status" class="status-' + st + '">' + opts + '</select></td>' +
+        '<td><input data-i="' + i + '" data-k="notes" value="' + esc(r.notes || '') + '"></td>' +
+        '<td><button class="btn-ghost del" type="button" data-i="' + i + '">Delete</button></td>' +
+      '</tr>';
+    }).join('');
+    document.getElementById('empty').style.display = rows.length ? 'none' : 'block';
+    var sent = rows.filter(function (r) { return r.sent; }).length;
+    var due = rows.filter(function (r) { return effStatus(r) === 'Followup'; }).length;
+    var replies = rows.filter(function (r) { return ['Replied', 'Interested', 'Pilot'].indexOf(effStatus(r)) > -1; }).length;
+    var yes = rows.filter(function (r) { return effStatus(r) === 'Pilot'; }).length;
+    document.getElementById('stTotal').textContent = rows.length;
+    document.getElementById('stSent').textContent = sent;
+    document.getElementById('stDue').textContent = due;
+    document.getElementById('stReplies').textContent = replies;
+    document.getElementById('stYes').textContent = yes;
+    Array.prototype.forEach.call(body.querySelectorAll('input,select'), function (el) {
+      el.addEventListener('change', function () {
+        var i = Number(el.getAttribute('data-i')); var k = el.getAttribute('data-k');
+        if (!rows[i]) return;
+        rows[i][k] = el.value;
+        if (k === 'status' && el.value === 'Sent' && rows[i].followUp && rows[i].followUp <= t) { rows[i].status = 'Sent'; }
+        save(); render();
+      });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('.del'), function (b) {
+      b.addEventListener('click', function () {
+        var i = Number(b.getAttribute('data-i'));
+        if (!confirm('Delete ' + (rows[i] && rows[i].business || 'this row') + '?')) return;
+        rows.splice(i, 1); save(); render();
+      });
+    });
+  }
+  function add() {
+    var g = function (id) { return document.getElementById(id).value.trim(); };
+    var business = g('f-business');
+    if (!business) { alert('Enter the business name first.'); document.getElementById('f-business').focus(); return; }
+    var sent = g('f-sent') || today();
+    var follow = g('f-follow') || addDays(sent, 3);
+    rows.unshift({ business: business, trade: g('f-trade'), channel: g('f-channel'), contact: g('f-contact'), sent: sent, followUp: follow, status: 'Sent', notes: g('f-notes') });
+    save(); render();
+    ['f-business', 'f-trade', 'f-contact', 'f-notes'].forEach(function (id) { document.getElementById(id).value = ''; });
+    document.getElementById('f-sent').value = today();
+    document.getElementById('f-follow').value = addDays(today(), 3);
+    document.getElementById('f-business').focus();
+  }
+  function csvEsc(v) { var s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+  function exportCsv() {
+    if (!rows.length) { alert('No rows to export yet.'); return; }
+    var lines = [['Business', 'Trade', 'Channel', 'Contact', 'Sent', 'Follow up', 'Status', 'Notes'].join(',')];
+    rows.forEach(function (r) { lines.push([r.business, r.trade, r.channel, r.contact, r.sent, r.followUp, LABEL[effStatus(r)] || r.status, r.notes].map(csvEsc).join(',')); });
+    var blob = new Blob([lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
+    var url = URL.createObjectURL(blob); var a = document.createElement('a'); a.href = url; a.download = 'lilanhq-outreach.csv';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+  document.getElementById('addBtn').addEventListener('click', add);
+  document.getElementById('exportBtn').addEventListener('click', exportCsv);
+  document.getElementById('clearBtn').addEventListener('click', function () {
+    if (!rows.length) return;
+    if (!confirm('Clear every row? Export a CSV first if you want a copy.')) return;
+    rows = []; save(); render();
+  });
+  document.getElementById('f-business').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') add(); });
+  document.getElementById('f-sent').value = today();
+  document.getElementById('f-follow').value = addDays(today(), 3);
+  load(); render();
+})();
+</script>
+</body>
+</html>

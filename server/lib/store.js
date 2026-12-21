@@ -32,6 +32,7 @@ const DEFAULT_SETTINGS = {
   instagram: '',
   facebookPage: '',
   reviewLink: '',
+  logo: '',
   paymentLink: '',
   depositPercent: 0,
   onboardingDone: true,
@@ -359,7 +360,7 @@ function createStore(dataDir) {
       bookingSlotMinutes: Number(s.bookingSlotMinutes) || 60, bookingLeadHours: s.bookingLeadHours == null ? 2 : Number(s.bookingLeadHours),
       bookingDays: s.bookingDays || '1,2,3,4,5',
       instagram: s.instagram || '', facebookPage: s.facebookPage || '', reviewLink: s.reviewLink || '',
-      paymentLink: s.paymentLink || '', depositPercent: Number(s.depositPercent) || 0,
+      paymentLink: s.paymentLink || '', depositPercent: Number(s.depositPercent) || 0, logo: s.logo || '',
       onboardingDone: s.onboardingDone !== false,
       linksShared: s.linksShared === true
     };
@@ -410,7 +411,7 @@ function createStore(dataDir) {
 
   function updateSettings(patch) {
     const s = state.settings;
-    const strKeys = ['businessName', 'phone', 'tone', 'signature', 'rules', 'model', 'aiKey', 'aiProvider', 'aiBaseUrl', 'businessEmail', 'address', 'currency', 'accent', 'bookingStart', 'bookingEnd', 'bookingDays', 'instagram', 'facebookPage', 'reviewLink', 'paymentLink'];
+    const strKeys = ['businessName', 'phone', 'tone', 'signature', 'rules', 'model', 'aiKey', 'aiProvider', 'aiBaseUrl', 'businessEmail', 'address', 'currency', 'accent', 'bookingStart', 'bookingEnd', 'bookingDays', 'instagram', 'facebookPage', 'reviewLink', 'paymentLink', 'logo'];
     const numKeys = ['quoteValidDays', 'followUpDays', 'bookingSlotMinutes', 'bookingLeadHours', 'depositPercent'];
     for (const k of strKeys) {
       if (Object.prototype.hasOwnProperty.call(patch, k) && typeof patch[k] === 'string') s[k] = patch[k].trim();

@@ -2641,3 +2641,35 @@ test('Round 7: workspace import keeps calendar bookings, and staff logins are ca
     assert.match(String(sixth.data.error), /5 staff/i);
   });
 });
+
+test('XSS regression: public quote page escapes customer-controlled fields and dashboard esc() escapes every dangerous character', async () => {
+  await withServer(async (base) => {
+    const svc = await sendJson(base, '/api/catalogue', 'POST', { name: '<b onmouseover=alert(1)>Call-out</b>', price: 50 });
+    assert.equal(svc.res.status, 201);
+    const q = await sendJson(base, '/api/quotes', 'POST', {
+      customerName: '<img src=x onerror=alert(1)>',
+      customerEmail: 'evil@example.com',
+      notes: '<script>alert("xss")</script>',
+      items: [{ id: svc.data.item.id, qty: 1 }]
+    });
+    assert.equal(q.res.status, 201);
+    const html = await (await fetch(base + '/quote/' + q.data.quote.id)).text();
+    assert.ok(!html.includes('<script>alert("xss")</script>'), 'raw script tag must not appear');
+    assert.ok(!html.includes('<img src=x onerror=alert(1)>'), 'raw img payload must not appear');
+    assert.ok(!html.includes('<b onmouseover=alert(1)>'), 'raw service payload must not appear');
+    assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'), 'payload is HTML-escaped');
+    assert.ok(html.includes('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;'), 'notes are HTML-escaped');
+    // The dashboard esc() helper (extracted from public/app.html) escapes all five dangerous characters.
+    const appSrc = fs.readFileSync(new URL('../public/app.html', import.meta.url), 'utf8');
+    const m = appSrc.match(/function esc\(s\) \{[\s\S]*?\n  \}/);
+    assert.ok(m, 'esc() found in app.html');
+    const escFn = new Function(m[0] + '; return esc;')();
+    assert.equal(escFn('<img src=x onerror="alert(1)">'), '&lt;img src=x onerror=&quot;alert(1)&quot;&gt;');
+    assert.equal(escFn("&<>\"'"), '&amp;&lt;&gt;&quot;&#39;');
+    assert.equal(escFn(null), '');
+    // Intake accepts the raw payload in JSON state (escaped at render time), never in an HTML response.
+    const intake = await sendJson(base, '/api/intake', 'POST', { name: '<script>alert(1)</script>', contact: 'x@example.com', message: 'My tap is leaking badly, can you help today?' });
+    assert.equal(intake.res.status, 201);
+    assert.match(intake.res.headers.get('content-type') || '', /application\/json/);
+  });
+});

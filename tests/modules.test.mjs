@@ -3051,3 +3051,70 @@ test('Round 15: simpler Admin connections - 3 trade presets only, no setup wizar
     assert.match(await gcal.text(), /Back to LilanHQ/);
   });
 });
+
+test('Round 16: hosted https Gmail OAuth derives its public https callback from the request host (no localhost redirect), and Gmail env config seeds on boot', async () => {
+  const http = await import('node:http');
+  const tokenBodies = [];
+  const mock = http.createServer((req, res) => {
+    const chunks = []; req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      const body = Buffer.concat(chunks).toString('utf8');
+      const jsonOut = (o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+      if (req.url === '/token') { tokenBodies.push(new URLSearchParams(body)); return jsonOut({ access_token: 'hosted-access', refresh_token: 'hosted-refresh', expires_in: 3600, scope: 'gmail.modify gmail.send' }); }
+      if (req.url.startsWith('/gmail/v1/users/me/profile')) return jsonOut({ emailAddress: 'owner@gmail.com' });
+      res.writeHead(404); res.end('{}');
+    });
+  });
+  await new Promise((r) => mock.listen(0, '127.0.0.1', r));
+  const mockBase = 'http://127.0.0.1:' + mock.address().port;
+  const prev = { t: process.env.GMAIL_TOKEN_URL, api: process.env.GMAIL_API_BASE, id: process.env.GMAIL_CLIENT_ID, sec: process.env.GMAIL_CLIENT_SECRET, ru: process.env.GMAIL_REDIRECT_URI };
+  process.env.GMAIL_TOKEN_URL = mockBase + '/token';
+  process.env.GMAIL_API_BASE = mockBase + '/gmail/v1';
+  process.env.GMAIL_CLIENT_ID = 'hosted-cid';
+  process.env.GMAIL_CLIENT_SECRET = 'hosted-sec';
+  delete process.env.GMAIL_REDIRECT_URI;
+  const proxy = { 'x-forwarded-host': 'lilanhq.example.com', 'x-forwarded-proto': 'https' };
+  try {
+    await withServer(async (base) => {
+      // Env config seeds the store on boot -> the hosted "Connect Gmail" popup guard no longer blocks
+      const st0 = await getJson(base, '/api/state');
+      assert.equal(st0.data.gmail.configured, true);
+      // Owner login (hosted requests need a session), then simulate the browser on the public https site
+      const setup = await sendJson(base, '/api/auth/setup', 'POST', { name: 'Lilan', email: 'owner@example.com', password: 'supersecret1' });
+      assert.equal(setup.res.status, 200);
+      const cookie = (setup.res.headers.get('set-cookie') || '').split(';')[0];
+      const h = Object.assign({ cookie }, proxy);
+      // Saved redirectUri is a local URL, but on a hosted https request the callback must be the public https URL
+      const cfgSave = await sendJson(base, '/api/gmail/config', 'POST', { redirectUri: base + '/api/connect/gmail/callback' }, h);
+      assert.equal(cfgSave.res.status, 200);
+      const start = await fetch(base + '/api/connect/gmail/start', { headers: h, redirect: 'manual' });
+      assert.equal(start.status, 302);
+      const loc = new URL(start.headers.get('location'));
+      assert.equal(loc.searchParams.get('redirect_uri'), 'https://lilanhq.example.com/api/connect/gmail/callback');
+      assert.equal(loc.searchParams.get('client_id'), 'hosted-cid');
+      const state = loc.searchParams.get('state');
+      // Google redirects back to the public callback URL -> arrives here proxied with the session cookie
+      const cb = await fetch(base + '/api/connect/gmail/callback?code=HOSTCODE&state=' + encodeURIComponent(state), { headers: h, redirect: 'manual' });
+      assert.equal(cb.status, 200);
+      const cbHtml = await cb.text();
+      assert.match(cbHtml, /Gmail connected/);
+      assert.match(cbHtml, /href="https:\/\/lilanhq\.example\.com\/app#emails"/);
+      assert.equal(tokenBodies.length, 1);
+      assert.equal(tokenBodies[0].get('redirect_uri'), 'https://lilanhq.example.com/api/connect/gmail/callback');
+      assert.equal(tokenBodies[0].get('client_id'), 'hosted-cid');
+      const st = await (await fetch(base + '/api/state', { headers: h })).json();
+      assert.equal(st.gmail.connected, true);
+      assert.equal(st.gmail.email, 'owner@gmail.com');
+      // Config now accepts an https redirect URI; junk schemes are still rejected
+      assert.equal((await sendJson(base, '/api/gmail/config', 'POST', { redirectUri: 'javascript:alert(1)' }, h)).res.status, 400);
+      assert.equal((await sendJson(base, '/api/gmail/config', 'POST', { redirectUri: 'https://lilanhq.example.com/api/connect/gmail/callback' }, h)).res.status, 200);
+    });
+  } finally {
+    if (prev.t === undefined) delete process.env.GMAIL_TOKEN_URL; else process.env.GMAIL_TOKEN_URL = prev.t;
+    if (prev.api === undefined) delete process.env.GMAIL_API_BASE; else process.env.GMAIL_API_BASE = prev.api;
+    if (prev.id === undefined) delete process.env.GMAIL_CLIENT_ID; else process.env.GMAIL_CLIENT_ID = prev.id;
+    if (prev.sec === undefined) delete process.env.GMAIL_CLIENT_SECRET; else process.env.GMAIL_CLIENT_SECRET = prev.sec;
+    if (prev.ru === undefined) delete process.env.GMAIL_REDIRECT_URI; else process.env.GMAIL_REDIRECT_URI = prev.ru;
+    await new Promise((r) => mock.close(r));
+  }
+});

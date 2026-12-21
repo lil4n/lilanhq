@@ -901,7 +901,7 @@ function createApp(opts) {
     if (!g.oauthState || state !== g.oauthState || (Date.now() - (g.oauthStateAt || 0)) > 15 * 60 * 1000) {
       return fail('Sign-in expired or state did not match. Please click Connect Gmail again.');
     }
-    const redirectUri = g.redirectUri || (baseUrl + '/api/connect/gmail/callback');
+    const redirectUri = /^https:\/\//i.test(String(baseUrl || '')) ? (baseUrl + '/api/connect/gmail/callback') : (g.redirectUri || (baseUrl + '/api/connect/gmail/callback'));
     try {
       const tok = await gmailLib.exchangeCode({ clientId: g.clientId, clientSecret: g.clientSecret, redirectUri, code, fetchImpl: fetch });
       const accessToken = tok.access_token;
@@ -929,7 +929,7 @@ function createApp(opts) {
     if (!gc.oauthState || state !== gc.oauthState || (Date.now() - (gc.oauthStateAt || 0)) > 15 * 60 * 1000) {
       return fail('Sign-in expired or state did not match. Please click Connect Google Calendar again.');
     }
-    const redirectUri = gm.redirectUri || (baseUrl + '/api/connect/gmail/callback');
+    const redirectUri = /^https:\/\//i.test(String(baseUrl || '')) ? (baseUrl + '/api/connect/gmail/callback') : (gm.redirectUri || (baseUrl + '/api/connect/gmail/callback'));
     try {
       const tok = await gmailLib.exchangeCode({ clientId: gm.clientId, clientSecret: gm.clientSecret, redirectUri, code, fetchImpl: fetch });
       const accessToken = tok.access_token;
@@ -956,7 +956,7 @@ function createApp(opts) {
     const state = params.get('state') || '';
     if (!code) return fail('Missing authorization code.');
     if (!gb.oauthState || state !== gb.oauthState || (Date.now() - (gb.oauthStateAt || 0)) > 15 * 60 * 1000) return fail('Sign-in expired or state did not match. Please click Connect Google Business Profile again.');
-    const redirectUri = gm.redirectUri || (baseUrl + '/api/connect/gmail/callback');
+    const redirectUri = /^https:\/\//i.test(String(baseUrl || '')) ? (baseUrl + '/api/connect/gmail/callback') : (gm.redirectUri || (baseUrl + '/api/connect/gmail/callback'));
     try {
       const tok = await gmailLib.exchangeCode({ clientId: gm.clientId, clientSecret: gm.clientSecret, redirectUri, code, fetchImpl: fetch });
       const accessToken = tok.access_token;
@@ -1033,25 +1033,33 @@ function createApp(opts) {
       res.writeHead(400, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
       return res.end('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + (gbpUnavailable ? 'Google Business Profile isn\'t available yet' : 'Not set up yet') + ' - LilanHQ</title></head><body style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f3ef;color:#0b1322;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px"><div style="max-width:460px;background:#fff;border:1px solid rgba(15,28,56,.1);border-radius:20px;padding:28px;box-shadow:0 18px 40px -18px rgba(23,48,96,.2)"><h1 style="font-size:21px;margin:0 0 10px">' + title + '</h1><p style="color:#606b82;line-height:1.55;margin:0 0 18px">' + msg + '</p><a href="/app#admin" style="display:inline-block;background:#0b1322;color:#fff;text-decoration:none;font-weight:600;padding:11px 18px;border-radius:999px;font-size:14px">Back to LilanHQ</a></div></body></html>');
     }
-    const reqHost = String(req.headers.host || '');
-    let fallbackPort = process.env.PORT || 8899;
-    try { const a = server.address(); if (a && a.port) fallbackPort = a.port; } catch (_) {}
-    const host = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(reqHost) ? reqHost : ('127.0.0.1:' + fallbackPort);
-    const redirectUri = g.redirectUri || ('http://' + host + '/api/connect/gmail/callback');
-    let ru = null;
-    try { ru = new URL(redirectUri); } catch (_) { return json(res, 400, { error: 'The saved Redirect URI is not a valid URL.' }); }
-    if (ru.protocol !== 'http:' || (ru.hostname !== 'localhost' && ru.hostname !== '127.0.0.1')) {
-      return json(res, 400, { error: 'Redirect URI must be a local http://localhost or http://127.0.0.1 address.' });
-    }
-    const mainIsLoopback = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host);
-    const sameHost = ru.host === host || (mainIsLoopback && (ru.port || '80') === (host.split(':')[1] || '80'));
-    const isMain = ru.pathname === '/api/connect/gmail/callback' && sameHost;
-    if (!isMain) {
-      try {
-        await startTempCallback(ru, host);
-      } catch (err) {
-        return json(res, 409, { error: 'Cannot listen on port ' + (Number(ru.port) || 80) + ' for the OAuth callback (' + (err.code || err.message) + '). Free the port or change the Redirect URI in Settings.' });
+    const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+    const loopbackReq = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(reqHost);
+    const reqProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() || (loopbackReq ? 'http' : 'https');
+    let redirectUri = '';
+    if (loopbackReq) {
+      let fallbackPort = process.env.PORT || 8899;
+      try { const a = server.address(); if (a && a.port) fallbackPort = a.port; } catch (_) {}
+      const host = reqHost || ('127.0.0.1:' + fallbackPort);
+      redirectUri = g.redirectUri || ('http://' + host + '/api/connect/gmail/callback');
+      let ru = null;
+      try { ru = new URL(redirectUri); } catch (_) { return json(res, 400, { error: 'The saved Redirect URI is not a valid URL.' }); }
+      if (ru.protocol !== 'http:' || (ru.hostname !== 'localhost' && ru.hostname !== '127.0.0.1')) {
+        return json(res, 400, { error: 'Redirect URI must be a local http://localhost or http://127.0.0.1 address.' });
       }
+      const sameHost = ru.host === host || ((ru.port || '80') === (host.split(':')[1] || '80'));
+      const isMain = ru.pathname === '/api/connect/gmail/callback' && sameHost;
+      if (!isMain) {
+        try {
+          await startTempCallback(ru, host);
+        } catch (err) {
+          return json(res, 409, { error: 'Cannot listen on port ' + (Number(ru.port) || 80) + ' for the OAuth callback (' + (err.code || err.message) + '). Free the port or change the Redirect URI in Settings.' });
+        }
+      }
+    } else {
+      // Hosted (https) deployment: Google returns straight to this server's own public callback URL.
+      // OAuth needs the redirect URI to match exactly, so derive it from the incoming request's host.
+      redirectUri = reqProto + '://' + reqHost + '/api/connect/gmail/callback';
     }
     const state = gmailLib.randomState();
     if (kind === 'gcal') store.updateGcal({ oauthState: state, oauthStateAt: Date.now() });
@@ -2648,7 +2656,7 @@ function createApp(opts) {
       }
       if (typeof body.redirectUri === 'string') {
         const ru = body.redirectUri.trim();
-        if (ru && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(ru)) return json(res, 400, { error: 'Redirect URI must be a local http://localhost or http://127.0.0.1 address.' });
+        if (ru && !(/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(ru) || /^https:\/\/[^\s]+$/i.test(ru))) return json(res, 400, { error: 'Redirect URI must be a local http://localhost / http://127.0.0.1 address or an https:// URL.' });
         if (tooLong(ru, 300)) return json(res, 400, { error: 'Redirect URI is too long.' });
         patch.redirectUri = ru;
       }
@@ -2668,12 +2676,20 @@ function createApp(opts) {
       return startGbpOAuth(req, res);
     }
     if (method === 'GET' && route === 'connect/gmail/callback') {
-      const reqHost = String(req.headers.host || '');
-      let fbPort = process.env.PORT || 8899;
-      try { const a = server.address(); if (a && a.port) fbPort = a.port; } catch (_) {}
-      const backHost = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(reqHost) ? reqHost : ('127.0.0.1:' + fbPort);
-      const result = await completeGoogleOAuth(url.searchParams, 'http://' + backHost);
-      return html(res, result.ok ? 200 : 400, oauthResultHtml(result.ok, result.ok ? 'You can close this tab and return to LilanHQ. Connected as' : (result.message || 'Something went wrong.'), result.email || '', 'http://' + backHost));
+      const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+      const loopbackCb = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(reqHost);
+      let backBase = '';
+      if (loopbackCb) {
+        let fbPort = process.env.PORT || 8899;
+        try { const a = server.address(); if (a && a.port) fbPort = a.port; } catch (_) {}
+        const backHost = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(reqHost) ? reqHost : ('127.0.0.1:' + fbPort);
+        backBase = 'http://' + backHost;
+      } else {
+        const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() || 'https';
+        backBase = proto + '://' + reqHost;
+      }
+      const result = await completeGoogleOAuth(url.searchParams, backBase);
+      return html(res, result.ok ? 200 : 400, oauthResultHtml(result.ok, result.ok ? 'You can close this tab and return to LilanHQ. Connected as' : (result.message || 'Something went wrong.'), result.email || '', backBase));
     }
     if (method === 'POST' && route === 'gmail/sync') {
       try {

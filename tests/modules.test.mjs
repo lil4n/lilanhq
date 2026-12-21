@@ -2618,3 +2618,26 @@ test('Legacy short ids are migrated to full UUIDs on boot and references in acti
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
 });
+
+test('Round 7: workspace import keeps calendar bookings, and staff logins are capped at 5 active accounts', async () => {
+  await withServer(async (base) => {
+    const setup = await sendJson(base, '/api/auth/setup', 'POST', { name: 'Owner', email: 'owner@example.com', password: 'ownerpass1' });
+    const cookie = (setup.res.headers.get('set-cookie') || '').split(';')[0];
+    const appt = await sendJson(base, '/api/calendar/appointments', 'POST', { name: 'Booked Customer', contact: '07700 900222', start: Date.now() + 7200000 }, { cookie });
+    assert.equal(appt.res.status, 201);
+    const before = await (await fetch(base + '/api/state', { headers: { cookie } })).json();
+    assert.equal(before.bookings.length, 1);
+    const payload = { settings: before.settings, catalogue: before.catalogue, reviews: before.reviews, emails: before.emails, leads: before.leads, quotes: before.quotes, documents: before.documents, bookings: before.bookings, activity: before.activity, notifications: before.notifications };
+    const imp = await sendJson(base, '/api/workspace/import', 'POST', { data: payload }, { cookie });
+    assert.equal(imp.res.status, 200);
+    assert.equal(imp.data.state.bookings.length, 1, 'booking preserved after import');
+    assert.equal(imp.data.state.bookings[0].name, 'Booked Customer');
+    for (let i = 0; i < 5; i++) {
+      const r = await sendJson(base, '/api/staff', 'POST', { name: 'Staff ' + i, email: 'staff' + i + '@example.com', password: 'staffpass1', role: 'staff' }, { cookie });
+      assert.equal(r.res.status, 201, 'staff ' + i + ' created');
+    }
+    const sixth = await sendJson(base, '/api/staff', 'POST', { name: 'Staff 6', email: 'staff6@example.com', password: 'staffpass1', role: 'staff' }, { cookie });
+    assert.equal(sixth.res.status, 400);
+    assert.match(String(sixth.data.error), /5 staff/i);
+  });
+});

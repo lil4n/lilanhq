@@ -1852,6 +1852,7 @@ function createApp(opts) {
       if (!name) return json(res, 400, { error: 'Please enter the staff member name.' });
       if (!EMAIL_RE.test(email)) return json(res, 400, { error: 'Please enter a valid email address.' });
       if (password.length < 8) return json(res, 400, { error: 'Password must be at least 8 characters.' });
+      if (store.getStaff().filter((s) => s.active !== false).length >= 5) return json(res, 400, { error: 'The Team plan includes up to 5 staff logins.' });
       if (findUserByEmail(email)) return json(res, 409, { error: 'That email is already used by another account.' });
       const pw = authLib.hashPassword(password);
       const item = { id: 's_' + crypto.randomUUID().slice(0, 8), name, email, role, salt: pw.salt, hash: pw.hash, sessionVersion: 1, active: true, createdAt: Date.now() };

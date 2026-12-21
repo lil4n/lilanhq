@@ -1347,7 +1347,7 @@
             <h3>Demo data &amp; workspace</h3>
             <p class="hint">Gmail can be connected above to sync unread inbox emails and send approved replies for real. Reviews arrive via the Gmail review bridge or paste-in; documents accept pasted text, text-based PDFs and photos (OCR).</p>
             <div class="ws-row">
-              <p>Download everything in this workspace as a JSON backup, import a backup (for example when moving to a new server or hosting), or clear every module to start with an empty desk (settings and price list are kept). Your login, connections and staff stay when you import.</p>
+              <p>Download everything in this workspace as a JSON backup &mdash; reviews, emails, leads (including calendar bookings), quotes, documents, price list, activity and notifications &mdash; import a backup (for example when moving to a new server or hosting), or clear every module to start with an empty desk (settings and price list are kept). Your login, connections and staff stay when you import.</p>
               <div class="key-row" style="margin-top:0">
                 <button class="btn btn-ghost btn-sm" type="button" id="exportWorkspaceBtn">Export workspace (JSON)</button>
                 <button class="btn btn-ghost btn-sm" type="button" id="importWorkspaceBtn">Import workspace (JSON)</button>
@@ -4396,6 +4396,7 @@
         leads: state.leads,
         quotes: state.quotes,
         documents: state.documents,
+        bookings: state.bookings || [],
         activity: state.activity,
         notifications: state.notifications
       };
@@ -4422,7 +4423,7 @@
     var data = null;
     try { data = JSON.parse(text); } catch (e) { toast('That file is not valid JSON.'); f.value = ''; return; }
     if (!data || typeof data !== 'object' || (!data.reviews && !data.leads && !data.emails && !data.settings)) { toast('That does not look like a LilanHQ workspace export.'); f.value = ''; return; }
-    if (!window.confirm('Import this workspace backup? It replaces your reviews, emails, leads, quotes, documents, price list, activity and notifications. Your login, connections and staff stay.')) { f.value = ''; return; }
+    if (!window.confirm('Import this workspace backup? It replaces your reviews, emails, leads (including calendar bookings), quotes, documents, price list, activity and notifications. Your login, connections and staff stay.')) { f.value = ''; return; }
     try {
       var res = await api('/api/workspace/import', { method: 'POST', body: { data: data } });
       state = res.state;

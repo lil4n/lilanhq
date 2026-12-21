@@ -1,6 +1,6 @@
-# LilanHQ — pilot outreach scripts
+# LilanHQ — pilot outreach scripts (message-first, no calls)
 
-Plain-text scripts for email, WhatsApp, Instagram/Facebook DM and phone. Swap the [brackets] for each business. Keep it short, friendly and local — you are offering to set it up for them for free.
+Plain-text scripts for email, WhatsApp and Instagram/Facebook DM. Everything is arranged over message — no phone calls needed. Swap the [brackets] for each business. Keep it short, friendly and local — you are offering to set it up for them for free.
 
 ---
 
@@ -16,10 +16,10 @@ I'm offering the first 2–3 local businesses a **free 14-day pilot**: I set eve
 
 There's a 50-second video and a live plumber demo here: https://lilanhq.onrender.com
 
-Worth a 15-minute call this week?
+Want me to set it up for you? Just reply to this email — it's all done over message, no calls needed.
 
 [Your name]
-[Phone / WhatsApp]
+[WhatsApp number — optional]
 lilanlibert2012@gmail.com
 
 ---
@@ -32,38 +32,39 @@ Hi [First name], it's [Your name] from [area]. I built a small tool for local pl
 
 ## 3. Instagram / Facebook DM
 
-Hey! Love what you're doing at [Business Name]. I'm building LilanHQ — a simple dashboard for trades that writes your review replies, turns missed calls into text-backs and builds quotes. I'm looking for 2–3 local businesses to try it free for 14 days (I set it all up). 50s video + demo: https://lilanhq.onrender.com — interested?
+Hey! Love what you're doing at [Business Name]. I'm building LilanHQ — a simple dashboard for trades that writes your review replies, turns missed calls into text-backs and builds quotes. I'm looking for 2–3 local businesses to try it free for 14 days (I set it all up over message, no calls). 50s video + demo: https://lilanhq.onrender.com — interested?
 
 ---
 
-## 4. Phone / in-person script (60 seconds)
+## 4. In person / counter visit (optional, 30 seconds)
 
-"Hi, is that [Name]? I'm [Your name], I'm local in [area] — I'm not selling anything today. I've built a small web tool for trades that does the front-desk bits: when you miss a call it drafts a text back, it drafts replies to your Google reviews and emails, and it builds quotes with a follow-up reminder. I'm giving a few local businesses a free two-week trial and I set it up for them. Would you be open to me showing you a 50-second video and you tell me if it's useful?"
+"Hi, I'm [Your name], I'm local in [area]. I've built a small web tool for trades that drafts replies to Google reviews and emails, texts back missed calls and builds quotes. I'm giving a few local businesses a free two-week trial and I set it up for them. Can I leave this card / send you the 50-second video? It's all done over WhatsApp or email — no calls."
 
-If they say yes → send https://lilanhq.onrender.com and book the 30–45 min setup call.
-If they say "send me info" → send the cold email above + demo link.
+Then send the demo link by message. Never ring the business unless they ask you to.
 
 ---
 
-## 5. Objection answers
+## 5. Objection answers (over message)
 
-| They say | You say |
+| They say | You reply |
 | --- | --- |
-| "I'm too busy." | "That's why I set it up for you — it's one 30-minute call and I fill in your price list, forms and booking page." |
+| "I'm too busy." | "That's why I set it up for you — I just need a few details by message (price list, review link, hours) and I do the rest. No calls." |
 | "I already use [Podium/Jobber/etc]." | "Makes sense. LilanHQ is cheaper for the front-desk bits — reviews, Gmail replies, missed calls, quotes. If it doesn't do something yours does, you can stay with them." |
 | "How much is it?" | "Free for 14 days, including setup. After that €99 setup and €49 a month — and the first three pilot clients get €29 a month for 3 months." |
 | "Is my data safe?" | "It runs in your own workspace, nothing is sent or posted without your click, and you can export or delete everything any time." |
 | "Will it reply to customers on its own?" | "Never. Every reply waits for your click." |
 | "Does it need my Google password?" | "No — you sign in with Google on a Google page and it gets a revocable permission for Gmail and Calendar. You can disconnect in one click." |
+| "Can we do this by message instead of a call?" | "Of course — everything is set up over WhatsApp or email. I'll send you a login link and a short walkthrough to follow whenever suits you." |
 
 ---
 
-## 6. After the call — what to send
+## 6. When they say yes — what to send
 
 1. The demo link: https://lilanhq.onrender.com/demo
 2. The one-page pilot agreement: https://lilanhq.onrender.com/pilot
 3. The privacy note: https://lilanhq.onrender.com/privacy
-4. Their private workspace link (see `pilot-onboarding.md`).
+4. The 5 quick setup questions (see `pilot-onboarding.md`) — all answered by message.
+5. Their private workspace link + login (see `pilot-onboarding.md`).
 
 ---
 
@@ -75,4 +76,4 @@ If they say "send me info" → send the cold email above + demo link.
 - Local builders' merchants, tile shops, hardware stores (leave a card / ask the counter).
 - People you already know: family friends, neighbours, your tennis club parents — ask for one introduction each.
 
-Aim for 10 contacts a day; the pilot only needs 2–3.
+Aim for 10 messages a day; the pilot only needs 2–3.

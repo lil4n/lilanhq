@@ -1342,6 +1342,43 @@
                   <button class="btn btn-ghost btn-sm" type="button" id="testSmsBtn">Send test SMS</button>
                 </div>
                 <p class="fine">Uses your own Twilio account (paid per text, needs an adult's account). The auth token stays on this server and is never sent back to the browser.</p>
+                <div class="ws-row" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+                  <p><b>Never miss a call &mdash; automatic text-back</b></p>
+                  <p class="fine" style="margin:0 0 10px;text-align:left">When a call to your Twilio number rings out or is declined, LilanHQ texts the caller back <b>within seconds</b> and logs them as a hot lead. Point your Twilio number&rsquo;s <b>A call comes in</b> webhook at the URL below (Webhook, HTTP POST) &mdash; that&rsquo;s all.</p>
+                  <div class="field">
+                    <label class="lbl" for="smsVoiceWebhookUrl">Voice webhook URL <span style="font-weight:500;color:var(--muted)">(Twilio &rarr; Phone Numbers &rarr; your number &rarr; A call comes in &rarr; Webhook)</span></label>
+                    <div class="key-row" style="margin-top:0">
+                      <input class="input" id="smsVoiceWebhookUrl" type="text" readonly style="flex:1;min-width:0">
+                      <button class="btn btn-ghost btn-sm" type="button" id="copyVoiceUrl">Copy</button>
+                    </div>
+                  </div>
+                  <label class="chk-row" for="smsAutoTextBack" style="margin-top:0"><input type="checkbox" id="smsAutoTextBack" checked> <span>Automatically text back <b>missed calls</b> (within seconds of the ring-out).</span></label>
+                  <div class="row-2">
+                    <div class="field">
+                      <label class="lbl" for="smsForwardTo">Ring my phone first <span style="font-weight:500;color:var(--muted)">(optional)</span></label>
+                      <input class="input" id="smsForwardTo" type="text" maxlength="30" placeholder="+353871234567">
+                    </div>
+                    <div class="field">
+                      <label class="lbl" for="smsRingSeconds">How long to ring first</label>
+                      <select class="input" id="smsRingSeconds">
+                        <option value="10">10 seconds</option>
+                        <option value="15">15 seconds</option>
+                        <option value="18">18 seconds</option>
+                        <option value="25">25 seconds</option>
+                        <option value="30">30 seconds</option>
+                      </select>
+                    </div>
+                  </div>
+                  <p class="fine" style="margin:0 0 10px;text-align:left">Leave <b>Ring my phone first</b> blank to text back every caller instantly. If you set it, calls ring that phone first: answer and no text is sent; miss it and the caller gets the text-back automatically.</p>
+                  <div class="field">
+                    <label class="lbl" for="smsMissedText">Text-back message <span style="font-weight:500;color:var(--muted)">(use {signature}, {business}, {phone})</span></label>
+                    <textarea class="input" id="smsMissedText" maxlength="320" rows="2" placeholder="Hi, sorry we missed your call! How can we help? Reply here and we will get right back to you. - {signature}"></textarea>
+                  </div>
+                  <div class="key-row" style="margin-top:0">
+                    <button class="btn btn-solid btn-sm" type="button" id="saveVoiceBtn">Save call text-back settings</button>
+                  </div>
+                  <p class="fine" id="voiceStatusTxt" style="margin:10px 0 0"></p>
+                </div>
               </div>
             </details>
             <div class="ws-row">
@@ -4840,6 +4877,16 @@
     }
     var sid = $('#sms-sid'); if (sid) sid.placeholder = s.configured ? 'Saved - leave blank to keep' : 'ACxxxxxxxx';
     var en = $('#sms-enabled'); if (en) en.checked = !!s.enabled;
+    var vt = $('#smsVoiceWebhookUrl'); if (vt) vt.value = location.origin + '/api/webhooks/twilio/voice';
+    var at = $('#smsAutoTextBack'); if (at) at.checked = s.autoTextBack !== false;
+    var fw = $('#smsForwardTo'); if (fw && document.activeElement !== fw) fw.value = s.forwardTo || '';
+    var rs = $('#smsRingSeconds'); if (rs) rs.value = String(Number(s.ringSeconds) || 18);
+    var mt = $('#smsMissedText'); if (mt && document.activeElement !== mt) mt.value = s.missedText || '';
+    var vs = $('#voiceStatusTxt'); if (vs) {
+      if (s.voiceReady) vs.textContent = 'Automatic text-back is ON' + (s.forwardTo ? ' - calls ring ' + s.forwardTo + ' first for up to ' + (Number(s.ringSeconds) || 18) + 's, then the caller gets a text.' : ' - every missed call is texted back within seconds.') + ' Paste the webhook URL in Twilio to make it live.';
+      else if (s.autoTextBack === false) vs.textContent = 'Automatic text-back is off.';
+      else vs.textContent = 'Save your Twilio Account SID, Auth token and Twilio number above to switch automatic text-back on.';
+    }
   }
 
   function renderChannelsUi() {
@@ -4982,6 +5029,21 @@
       $('#sms-sid').value = '';
       renderSmsUi();
       toast('SMS settings saved');
+    } catch (e) { toast(e.message); }
+  }
+
+  async function onSaveVoiceBack() {
+    var body = {
+      autoTextBack: !!$('#smsAutoTextBack').checked,
+      forwardTo: ($('#smsForwardTo').value || '').trim(),
+      missedText: ($('#smsMissedText').value || '').trim(),
+      ringSeconds: Number($('#smsRingSeconds').value) || 18
+    };
+    try {
+      var res = await api('/api/sms/config', { method: 'POST', body: body });
+      state.sms = res.sms;
+      renderSmsUi();
+      toast(res.sms.voiceReady ? 'Call text-back saved - automatic text-back is on' : 'Call text-back settings saved - add Twilio details above to switch it on');
     } catch (e) { toast(e.message); }
   }
 
@@ -5899,6 +5961,8 @@
     $('#changePwBtn').addEventListener('click', onChangePassword);
     $('#saveSmsBtn').addEventListener('click', onSaveSms);
     $('#testSmsBtn').addEventListener('click', onTestSms);
+    $('#saveVoiceBtn').addEventListener('click', onSaveVoiceBack);
+    $('#copyVoiceUrl').addEventListener('click', function () { copyText($('#smsVoiceWebhookUrl').value, 'Voice webhook URL copied'); });
     $('#copyWaToken').addEventListener('click', function () { copyText($('#waVerifyToken').value, 'Webhook token copied'); });
     $('#pushBtn').addEventListener('click', onPushClick);
     $('#bookingCopyLink').addEventListener('click', function () { copyText($('#bookingLink').value, 'Booking link copied'); });

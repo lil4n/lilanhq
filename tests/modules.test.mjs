@@ -3248,3 +3248,125 @@ test('Round 18: GitHub state mirror - encrypted push on save, pull restores a wi
     await new Promise((r) => mock.close(r));
   }
 });
+
+test('Round 20: never miss a call - Twilio Voice webhook rings the owner first, then auto-texts missed callers within seconds (signed, idempotent, cooldown)', async () => {
+  const http = await import('node:http');
+  const crypto = await import('node:crypto');
+  const sent = [];
+  const mock = http.createServer((req, res) => {
+    const chunks = []; req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      const body = Buffer.concat(chunks).toString('utf8');
+      const u = new URL(req.url, 'http://localhost');
+      if (u.pathname === '/2010-04-01/Accounts/ACtest/Messages.json' && req.method === 'POST') {
+        const p = new URLSearchParams(body);
+        sent.push({ to: p.get('To'), from: p.get('From'), body: p.get('Body'), auth: req.headers.authorization });
+        res.writeHead(201, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify({ sid: 'SM' + sent.length }));
+      }
+      res.writeHead(404); res.end('{}');
+    });
+  });
+  await new Promise((r) => mock.listen(0, '127.0.0.1', r));
+  const prevBase = process.env.TWILIO_API_BASE;
+  process.env.TWILIO_API_BASE = 'http://127.0.0.1:' + mock.address().port;
+  try {
+    await withServer(async (base) => {
+      const AUTHT = 'twilio-auth-token-123';
+      const sendWebhook = async (stage, params, opts) => {
+        const o = opts || {};
+        const urlStr = base + '/api/webhooks/twilio/voice' + (stage ? ('?stage=' + stage) : '');
+        const raw = new URLSearchParams(params).toString();
+        let data = urlStr; for (const k of Object.keys(params).sort()) data += k + String(params[k]);
+        const sig = o.signature || crypto.createHmac('sha1', AUTHT).update(Buffer.from(data, 'utf8')).digest('base64');
+        return fetch(urlStr, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-twilio-signature': sig }, body: raw });
+      };
+      const cfg = await sendJson(base, '/api/sms/config', 'POST', { accountSid: 'ACtest', authToken: AUTHT, from: '+15005550006', to: '+34600111222', enabled: false, autoTextBack: true, forwardTo: '+34600111999', ringSeconds: 16, missedText: 'Hi from {business} - sorry we missed you! Call us on {phone}. - {signature}' });
+      assert.equal(cfg.res.status, 200);
+      assert.equal(cfg.data.sms.autoTextBack, true);
+      assert.equal(cfg.data.sms.forwardTo, '+34600111999');
+      assert.equal(cfg.data.sms.ringSeconds, 16);
+      assert.equal(cfg.data.sms.voiceReady, true);
+      assert.equal((await sendJson(base, '/api/sms/config', 'POST', { forwardTo: '123' })).res.status, 400);
+      assert.equal((await sendJson(base, '/api/sms/config', 'POST', { ringSeconds: 2 })).res.status, 400);
+      assert.equal((await sendJson(base, '/api/sms/config', 'POST', { missedText: 'x'.repeat(400) })).res.status, 400);
+      const bad = await sendWebhook('', { From: '+34600555666', To: '+15005550006', CallSid: 'CAbad', CallStatus: 'ringing' }, { signature: 'not-valid' });
+      assert.equal(bad.status, 403);
+      // Incoming call: ring the owner's phone first (no text yet)
+      const call1 = { From: '+34600555666', To: '+15005550006', CallSid: 'CAmiss1', CallStatus: 'ringing' };
+      const r1 = await sendWebhook('', call1);
+      assert.equal(r1.status, 200);
+      assert.match(r1.headers.get('content-type') || '', /text\/xml/);
+      const xml1 = await r1.text();
+      assert.match(xml1, /<Dial[^>]*timeout="16"/);
+      assert.match(xml1, /action="http:\/\/127\.0\.0\.1:\d+\/api\/webhooks\/twilio\/voice\?stage=result"/);
+      assert.ok(xml1.includes('>+34600111999</Dial>'));
+      assert.equal(sent.length, 0, 'no text while it is still ringing the owner');
+      // Owner misses it -> Twilio posts DialCallStatus=no-answer -> text-back within seconds + hot lead
+      const r2 = await sendWebhook('result', Object.assign({}, call1, { DialCallStatus: 'no-answer', DialCallSid: 'CAowner', DialCallDuration: '0' }));
+      assert.equal(r2.status, 200);
+      assert.match(await r2.text(), /<Response><\/Response>/);
+      assert.equal(sent.length, 1);
+      assert.equal(sent[0].to, '+34600555666');
+      assert.equal(sent[0].from, '+15005550006');
+      assert.equal(sent[0].body, 'Hi from Harbour Dental Studio - sorry we missed you! Call us on 01 555 0142. - The Harbour Dental Team');
+      assert.match(sent[0].auth || '', /^Basic /);
+      let st = (await getJson(base, '/api/state')).data;
+      const lead1 = st.leads.find((l) => l.voiceCallSid === 'CAmiss1');
+      assert.ok(lead1, 'missed call auto creates a lead');
+      assert.equal(lead1.source, 'Missed call (auto)');
+      assert.equal(lead1.contact, '+34600555666');
+      assert.equal(lead1.status, 'contacted');
+      assert.equal(lead1.sentVia, 'sms');
+      assert.equal(lead1.temperature, 'hot');
+      assert.equal(lead1.draft, sent[0].body);
+      assert.ok((st.activity || []).some((a) => a.type === 'lead_sms' && a.itemId === lead1.id));
+      // Duplicate Twilio retry (same CallSid) never double-texts
+      const r3 = await sendWebhook('result', Object.assign({}, call1, { DialCallStatus: 'no-answer' }));
+      assert.equal(r3.status, 200);
+      assert.equal(sent.length, 1, 'duplicate callback is idempotent');
+      // Answered call -> no text, no lead
+      const answeredCall = { From: '+34600777888', To: '+15005550006', CallSid: 'CAanswer', CallStatus: 'ringing' };
+      await sendWebhook('', answeredCall);
+      await sendWebhook('result', Object.assign({}, answeredCall, { DialCallStatus: 'completed', DialCallDuration: '42' }));
+      assert.equal(sent.length, 1, 'answered calls get no text-back');
+      st = (await getJson(base, '/api/state')).data;
+      assert.ok(!st.leads.some((l) => l.voiceCallSid === 'CAanswer'));
+      // Same caller rings again inside cooldown -> no second text
+      const again = { From: '+34600555666', To: '+15005550006', CallSid: 'CAmiss2', CallStatus: 'ringing' };
+      await sendWebhook('', again);
+      await sendWebhook('result', Object.assign({}, again, { DialCallStatus: 'busy' }));
+      assert.equal(sent.length, 1, 'no double text inside cooldown');
+      // No forwarding phone: instant text-back straight from the incoming call
+      assert.equal((await sendJson(base, '/api/sms/config', 'POST', { forwardTo: '' })).res.status, 200);
+      const direct = { From: '+34600999000', To: '+15005550006', CallSid: 'CAdirect', CallStatus: 'ringing' };
+      const r4 = await sendWebhook('', direct);
+      assert.equal(r4.status, 200);
+      const xml4 = await r4.text();
+      assert.match(xml4, /<Say>/);
+      assert.match(xml4, /sent you a text message/);
+      assert.equal(sent.length, 2);
+      assert.equal(sent[1].to, '+34600999000');
+      st = (await getJson(base, '/api/state')).data;
+      assert.ok(st.leads.some((l) => l.voiceCallSid === 'CAdirect' && l.status === 'contacted'));
+      // Withheld / anonymous callers are never texted
+      const r5 = await sendWebhook('', { From: 'anonymous', To: '+15005550006', CallSid: 'CAanon', CallStatus: 'ringing' });
+      assert.equal(r5.status, 200);
+      assert.equal(sent.length, 2);
+      // Toggle off: no auto text-back (forwarding still works)
+      await sendJson(base, '/api/sms/config', 'POST', { autoTextBack: false, forwardTo: '+34600111999' });
+      const off = await sendWebhook('', { From: '+34600123123', To: '+15005550006', CallSid: 'CAoff', CallStatus: 'ringing' });
+      const xmlOff = await off.text();
+      assert.match(xmlOff, /<Dial/);
+      assert.ok(!/stage=result/.test(xmlOff), 'no auto text action when off');
+      await sendWebhook('result', { From: '+34600123123', To: '+15005550006', CallSid: 'CAoff2', DialCallStatus: 'no-answer' });
+      assert.equal(sent.length, 2);
+      const stOff = (await getJson(base, '/api/state')).data;
+      assert.equal(stOff.sms.autoTextBack, false);
+      assert.equal(stOff.sms.voiceReady, false);
+    });
+  } finally {
+    if (prevBase === undefined) delete process.env.TWILIO_API_BASE; else process.env.TWILIO_API_BASE = prevBase;
+    await new Promise((r) => mock.close(r));
+  }
+});

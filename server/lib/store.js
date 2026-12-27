@@ -211,7 +211,7 @@ function seedState(now) {
     gmail: { clientId: '', clientSecret: '', redirectUri: '', tokens: null, lastSyncAt: null, lastError: '', oauthState: '', oauthStateAt: 0 },
     auth: { email: '', name: '', salt: '', hash: '', sessionSecret: crypto.randomBytes(32).toString('hex'), sessionVersion: 1, createdAt: 0 },
     push: { publicKey: '', privateKey: '', subscriptions: [] },
-    sms: { accountSid: '', authToken: '', from: '', to: '', enabled: false, lastError: '', lastSentAt: 0 },
+    sms: { accountSid: '', authToken: '', from: '', to: '', enabled: false, autoTextBack: true, forwardTo: '', missedText: '', ringSeconds: 18, cooldownHours: 24, lastError: '', lastSentAt: 0 },
     whatsapp: { verifyToken: crypto.randomBytes(12).toString('hex'), appSecret: '' },
     webhook: { url: '', enabled: false, lastError: '', lastSentAt: 0 },
     gcal: { tokens: null, lastSyncAt: null, lastError: '', oauthState: '', oauthStateAt: 0, calendarId: 'primary' },
@@ -270,7 +270,7 @@ function normalizeState(parsed) {
   if (!parsed.auth.sessionSecret) parsed.auth.sessionSecret = crypto.randomBytes(32).toString('hex');
   parsed.push = Object.assign({ publicKey: '', privateKey: '', subscriptions: [] }, parsed.push || {});
   if (!Array.isArray(parsed.push.subscriptions)) parsed.push.subscriptions = [];
-  parsed.sms = Object.assign({ accountSid: '', authToken: '', from: '', to: '', enabled: false, lastError: '', lastSentAt: 0 }, parsed.sms || {});
+  parsed.sms = Object.assign({ accountSid: '', authToken: '', from: '', to: '', enabled: false, autoTextBack: true, forwardTo: '', missedText: '', ringSeconds: 18, cooldownHours: 24, lastError: '', lastSentAt: 0 }, parsed.sms || {});
   parsed.whatsapp = Object.assign({ verifyToken: crypto.randomBytes(12).toString('hex'), appSecret: '' }, parsed.whatsapp || {});
   if (!parsed.whatsapp.verifyToken) parsed.whatsapp.verifyToken = crypto.randomBytes(12).toString('hex');
   parsed.webhook = Object.assign({ url: '', enabled: false, lastError: '', lastSentAt: 0 }, parsed.webhook || {});

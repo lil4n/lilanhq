@@ -110,6 +110,25 @@ function readBody(req, maxBytes) {
   });
 }
 
+function twilioSignature(authToken, urlStr, params) {
+  // Twilio's request validator: HMAC-SHA1 over the full URL followed by sorted key+value pairs (POST form params).
+  const keys = Object.keys(params || {}).sort();
+  let data = String(urlStr || '');
+  for (const k of keys) data += k + String(params[k]);
+  return crypto.createHmac('sha1', String(authToken || '')).update(Buffer.from(data, 'utf8')).digest('base64');
+}
+
+function parseFormBody(raw) {
+  const sp = new URLSearchParams(String(raw || ''));
+  const o = {};
+  for (const [k, v] of sp.entries()) o[k] = v;
+  return o;
+}
+
+function xmlEsc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+}
+
 function readRawBody(req) {
   return new Promise((resolve, reject) => {
     let size = 0;
@@ -517,7 +536,18 @@ function createApp(opts) {
   }
   function smsStatus() {
     const s = store.getSms();
-    return { configured: Boolean(s.accountSid && s.authToken && s.from && s.to), canText: Boolean(s.accountSid && s.authToken && s.from), enabled: Boolean(s.enabled), from: s.from || '', to: s.to || '', lastError: s.lastError || '', lastSentAt: s.lastSentAt || 0 };
+    return {
+      configured: Boolean(s.accountSid && s.authToken && s.from && s.to),
+      canText: Boolean(s.accountSid && s.authToken && s.from),
+      enabled: Boolean(s.enabled), from: s.from || '', to: s.to || '',
+      autoTextBack: s.autoTextBack !== false,
+      forwardTo: s.forwardTo || '',
+      missedText: s.missedText || '',
+      ringSeconds: Number(s.ringSeconds) || 18,
+      cooldownHours: Number(s.cooldownHours) || 24,
+      voiceReady: Boolean(s.accountSid && s.authToken && s.from && s.autoTextBack !== false),
+      lastError: s.lastError || '', lastSentAt: s.lastSentAt || 0
+    };
   }
   function channelsStatus() {
     const w = store.getWhatsapp();
@@ -702,6 +732,52 @@ function createApp(opts) {
       store.updateSms({ lastError: msg });
       return { ok: false, error: msg };
     }
+  }
+  function usableCallerPhone(raw) {
+    const s = String(raw || '').trim();
+    if (!s || /^(anonymous|private|restricted|unavailable|unknown|blocked)$/i.test(s)) return '';
+    const digits = s.replace(/[^\d]/g, '');
+    if (digits.length < 7 || digits.length > 15) return '';
+    return s.charAt(0) === '+' ? '+' + digits : s;
+  }
+  function missedTextFor(s) {
+    const tpl = String(s.missedText || '').trim() || 'Hi, sorry we missed your call! How can we help? Reply here and we will get right back to you. - {signature}';
+    const settings = store.getSettings();
+    return tpl
+      .replace(/\{signature\}/g, settings.signature || settings.businessName || '')
+      .replace(/\{business\}/g, settings.businessName || '')
+      .replace(/\{phone\}/g, settings.phone || '')
+      .replace(/\s+/g, ' ').trim().slice(0, 320);
+  }
+  /* Automatic missed-call text-back: called when a call to the business's Twilio number rings out or is declined.
+   * Texts the caller within seconds, logs the lead as contacted, and never double-texts the same caller inside the cooldown. */
+  async function handleMissedCallAuto(rawFrom, callSid, reason) {
+    const caller = usableCallerPhone(rawFrom);
+    if (!caller) return { ok: false, skipped: 'caller' };
+    const sid = String(callSid || '').trim();
+    const leads = store.getCollection('leads');
+    if (sid && leads.some((l) => l.voiceCallSid === sid)) return { ok: false, skipped: 'duplicate' };
+    const digits = caller.replace(/[^\d]/g, '');
+    const smsCfg = store.getSms();
+    const cooldownMs = Math.max(1, Math.min(72, Number(smsCfg.cooldownHours) || 24)) * 3600000;
+    const cutoff = Date.now() - cooldownMs;
+    if (leads.some((l) => /^Missed call/i.test(String(l.source || '')) && String(l.contact || '').replace(/[^\d]/g, '') === digits && (l.createdAt || 0) > cutoff)) {
+      return { ok: false, skipped: 'cooldown' };
+    }
+    const text = missedTextFor(smsCfg);
+    const sent = await sendTwilioSms(caller, text);
+    const lead = await addLeadRecord({
+      name: 'Missed caller ' + caller.slice(-4),
+      contact: caller,
+      source: 'Missed call (auto)',
+      message: 'Missed call from ' + caller + (reason ? ' (' + reason + ')' : '') + ' - automatic text-back ' + (sent.ok ? 'sent within seconds.' : ('failed' + (sent.error ? ': ' + sent.error : ''))),
+      createdAt: Date.now()
+    });
+    const patch = { voiceCallSid: sid, draft: text, draftSource: 'template', draftNote: 'Automatic missed-call text-back', temperature: 'hot' };
+    if (sent.ok) { patch.status = 'contacted'; patch.contactedAt = Date.now(); patch.sentVia = 'sms'; }
+    const updated = store.updateItem('leads', lead.id, patch);
+    store.addActivity({ module: 'leads', type: sent.ok ? 'lead_sms' : 'missed_call_auto_failed', itemId: lead.id, who: updated.name, reply: text, via: sent.ok ? 'twilio' : 'failed' });
+    return { ok: sent.ok, leadId: lead.id, error: sent.ok ? '' : sent.error };
   }
   async function sendSms(text) {
     const s = store.getSms();
@@ -2076,7 +2152,7 @@ function createApp(opts) {
     }
 
     const authState = store.getAuth();
-    const publicRoutes = new Set(['health', 'auth/status', 'auth/setup', 'auth/login', 'public-info', 'intake', 'pilot-apply', 'book/slots', 'book', 'webhooks/whatsapp', 'webhooks/meta']);
+    const publicRoutes = new Set(['health', 'auth/status', 'auth/setup', 'auth/login', 'public-info', 'intake', 'pilot-apply', 'book/slots', 'book', 'webhooks/whatsapp', 'webhooks/meta', 'webhooks/twilio/voice']);
     const isPublicRoute = publicRoutes.has(route) || route.indexOf('book/ics/') === 0 || route.indexOf('quote-public/') === 0;
     const me = currentAuth(req);
     const ctx = storeCtx.getStore();
@@ -2404,6 +2480,55 @@ function createApp(opts) {
       return json(res, 200, { channels: channelsStatus() });
     }
 
+    /* ---------- Twilio Voice webhook: automatic missed-call text-back (never miss a call) ---------- */
+    if (route === 'webhooks/twilio/voice') {
+      if (method !== 'POST') return json(res, 405, { error: 'POST only.' });
+      const smsCfg = store.getSms();
+      if (!smsCfg.accountSid || !smsCfg.authToken || !smsCfg.from) return json(res, 403, { error: 'Twilio is not configured.' });
+      const raw = await readRawBody(req);
+      const params = parseFormBody(raw);
+      const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() || ((req.socket && req.socket.encrypted) ? 'https' : 'http');
+      const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+      const signedUrl = proto + '://' + host + (req.url || '/api/webhooks/twilio/voice');
+      const expected = twilioSignature(smsCfg.authToken, signedUrl, params);
+      const got = String(req.headers['x-twilio-signature'] || '');
+      const ba = Buffer.from(got); const bb = Buffer.from(expected);
+      if (!got || ba.length !== bb.length || !crypto.timingSafeEqual(ba, bb)) return json(res, 403, { error: 'Invalid Twilio signature.' });
+      if (tooManyHits(intakeHits, 'twVoice:' + clientKey(req), 120, 10 * 60000)) return json(res, 429, { error: 'Too many webhook calls.' });
+      const xmlHead = '<?xml version="1.0" encoding="UTF-8"?>';
+      const xml = (code, inner) => { res.writeHead(code, { 'content-type': 'text/xml; charset=utf-8', 'cache-control': 'no-store' }); res.end(xmlHead + inner); };
+      const stage = String(url.searchParams.get('stage') || params.stage || '');
+      const from = String(params.From || '').trim();
+      const callSid = String(params.CallSid || '').trim();
+      const autoOn = smsCfg.autoTextBack !== false;
+      const forwardTo = String(smsCfg.forwardTo || '').trim();
+      const ring = Math.max(8, Math.min(35, Number(smsCfg.ringSeconds) || 18));
+      const baseUrl = proto + '://' + host;
+      if (stage === 'result') {
+        // Twilio calls this when <Dial> ends. "completed" = someone answered at the business; anything else is a missed call.
+        const dialStatus = String(params.DialCallStatus || '').toLowerCase();
+        if (autoOn && dialStatus !== 'completed' && dialStatus !== 'answered') {
+          try { await handleMissedCallAuto(from, callSid, dialStatus || 'no-answer'); } catch (_) {}
+        }
+        return xml(200, '<Response></Response>');
+      }
+      if (!autoOn) {
+        // Feature off: forward if configured (no auto text), otherwise simply say we missed them.
+        if (forwardTo) return xml(200, '<Response><Dial timeout="' + ring + '">' + xmlEsc(forwardTo) + '</Dial></Response>');
+        return xml(200, '<Response><Say>' + xmlEsc('Sorry we missed your call. Please call back or send us a message.') + '</Say><Hangup/></Response>');
+      }
+      if (forwardTo) {
+        // Ring the owner's phone first. If nobody answers (timeout/busy/declined), Twilio posts to ?stage=result and we text the caller back.
+        const action = baseUrl + '/api/webhooks/twilio/voice?stage=result';
+        return xml(200, '<Response><Dial timeout="' + ring + '" action="' + xmlEsc(action) + '" method="POST">' + xmlEsc(forwardTo) + '</Dial></Response>');
+      }
+      // No forwarding phone: every call to this Twilio number gets an instant text-back.
+      const callerOk = usableCallerPhone(from);
+      let sent = false;
+      if (callerOk) { try { const r = await handleMissedCallAuto(from, callSid, 'no-forward'); sent = !!(r && r.ok); } catch (_) {} }
+      return xml(200, '<Response><Say>' + xmlEsc(sent ? 'Sorry we missed your call. We have just sent you a text message - reply there and we will help you right away.' : 'Sorry we missed your call. Please call back or send us a message.') + '</Say><Hangup/></Response>');
+    }
+
     /* ---------- SMS alerts (Twilio) ---------- */
     if (method === 'POST' && route === 'sms/config') {
       const body = await readBody(req);
@@ -2425,6 +2550,32 @@ function createApp(opts) {
       if (body.enabled !== undefined) {
         if (typeof body.enabled !== 'boolean') return json(res, 400, { error: 'Invalid enabled value.' });
         patch.enabled = body.enabled;
+      }
+      if (body.autoTextBack !== undefined) {
+        if (typeof body.autoTextBack !== 'boolean') return json(res, 400, { error: 'Invalid autoTextBack value.' });
+        patch.autoTextBack = body.autoTextBack;
+      }
+      if (body.forwardTo !== undefined) {
+        if (typeof body.forwardTo !== 'string') return json(res, 400, { error: 'Invalid forwarding number.' });
+        if (tooLong(body.forwardTo, 40)) return json(res, 400, { error: 'That forwarding number is too long.' });
+        const fw = body.forwardTo.trim();
+        if (fw && fw.replace(/[^\d]/g, '').length < 7) return json(res, 400, { error: 'Enter a valid phone number to ring first (at least 7 digits) or leave it blank.' });
+        patch.forwardTo = fw;
+      }
+      if (body.missedText !== undefined) {
+        if (typeof body.missedText !== 'string') return json(res, 400, { error: 'Invalid missed-call message.' });
+        if (tooLong(body.missedText, 320)) return json(res, 400, { error: 'Keep the text-back message to 320 characters or fewer.' });
+        patch.missedText = body.missedText.replace(/\r\n/g, '\n').trim().slice(0, 320);
+      }
+      if (body.ringSeconds !== undefined) {
+        const rn = Number(body.ringSeconds);
+        if (!Number.isFinite(rn) || rn < 8 || rn > 35) return json(res, 400, { error: 'Ring time must be between 8 and 35 seconds.' });
+        patch.ringSeconds = Math.round(rn);
+      }
+      if (body.cooldownHours !== undefined) {
+        const ch = Number(body.cooldownHours);
+        if (!Number.isFinite(ch) || ch < 1 || ch > 72) return json(res, 400, { error: 'Cooldown must be between 1 and 72 hours.' });
+        patch.cooldownHours = Math.round(ch);
       }
       const next = Object.assign({}, cur, patch);
       if (patch.enabled === true && !(next.accountSid && next.authToken && next.from && next.to)) {

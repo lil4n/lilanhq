@@ -262,7 +262,7 @@ test('static landing and dashboard pages are served', async () => {
     assert.match(homeHtml, /LilanHQ/);
     assert.match(homeHtml, /Try the live demo/);
     assert.match(homeHtml, /href="\/demo"/);
-    assert.match(homeHtml, /All-in-one business manager/);
+    assert.match(homeHtml, /All-in-one front desk for local trades/);
     assert.match(homeHtml, /Documents/);
     for (const p of ['/demo', '/privacy', '/pilot']) {
       const page = await fetch(base + p);

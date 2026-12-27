@@ -145,9 +145,9 @@
 
   /* HERO */
   .hero { padding-top: 150px; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 48px; align-items: center; }
-  .hero-kicker { display: inline-flex; align-items: center; gap: 9px; min-height: 32px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--chip-bg); font-size: 12.5px; font-weight: 550; color: var(--ink-2); letter-spacing: -.005em; }
-  .hero-kicker i { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px var(--green-soft); flex: none; }
-  .hero h1 { margin: 22px 0 0; font-weight: 800; font-size: clamp(44px, 6.4vw, 84px); line-height: .98; letter-spacing: -.055em; }
+  .hero-kicker { display: inline-flex; align-items: flex-start; gap: 9px; max-width: 100%; padding: 7px 14px; border-radius: 18px; border: 1px solid var(--line); background: var(--chip-bg); font-size: 12.5px; font-weight: 550; line-height: 1.4; color: var(--ink-2); letter-spacing: -.005em; }
+  .hero-kicker i { width: 6px; height: 6px; margin-top: 5.5px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px var(--green-soft); flex: none; }
+  .hero h1 { margin: 20px 0 0; font-weight: 800; font-size: clamp(42px, 5.9vw, 80px); line-height: 1.07; letter-spacing: -.045em; }
   .hero h1 .grey { color: var(--muted-2); display: block; }
   .hero-sub { margin: 22px 0 0; max-width: 48ch; font-size: 17px; line-height: 1.62; letter-spacing: -.008em; color: var(--muted); }
   .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
@@ -364,7 +364,7 @@
 <main>
   <section class="container hero">
     <div class="hero-copy reveal">
-      <div class="hero-kicker"><i></i>All-in-one business manager for local trades &amp; service businesses &middot; reviews &middot; Gmail &middot; leads &middot; quotes &middot; documents</div>
+      <div class="hero-kicker"><i></i><span>All-in-one front desk for local trades &amp; service businesses</span></div>
       <h1>Your whole front&nbsp;desk.<span class="grey">One dashboard.</span></h1>
       <p class="hero-sub">Built for plumbers, electricians, handymen and local service businesses. It syncs your Gmail inbox and drafts replies, writes your Google review replies, catches leads from your forms and turns missed calls into a ready-to-send text-back, builds quotes, turns accepted quotes into invoices, and pulls supplier invoice data into one dashboard &mdash; nothing goes out without your click.</p>
       <div class="cta-row">
@@ -600,12 +600,12 @@
         </div>
         <p class="plan-desc">I&rsquo;m looking for a few local trades and service businesses to try LilanHQ as their all-in-one front desk &mdash; reviews, Gmail, leads, quotes and paperwork. I set it up with you for free, you use it for 14 days, and you only keep going if it actually saves you time.</p>
         <ul class="plan-list">
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>Done-for-you setup: your trade preset, price list, enquiry form, booking page and Google review link</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>All six modules in one dashboard: Gmail sync &amp; send, reviews, leads with missed-call text-backs, quotes and invoices with follow-up nudges and online e-signature, customers with re-engagement drafts and service reminders, calendar, and PDF documents</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>Phone push alerts, staff logins and automatic backups included</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>In exchange: a quick weekly check-in and, if you are happy, a short testimonial</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>After the pilot: <b>&euro;99 one-off setup + &euro;49 / month</b> solo, or <b>&euro;99 one-off setup + &euro;79 / month</b> for a team of up to 5 staff &mdash; hosting set up and managed for you, included. Founding offer for the first 3 clients: <b>setup fee waived and &euro;29 / month for 3 months</b>, then &euro;49 / month.</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>Cancel any time &mdash; no lock-in</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span>Done-for-you setup: your trade preset, price list, enquiry form, booking page and Google review link</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span>All six modules in one dashboard: Gmail sync &amp; send, reviews, leads with missed-call text-backs, quotes and invoices with follow-up nudges and online e-signature, customers with re-engagement drafts and service reminders, calendar, and PDF documents</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span>Phone push alerts, staff logins and automatic backups included</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span>In exchange: a quick weekly check-in and, if you are happy, a short testimonial</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span>After the pilot: <b>&euro;99 one-off setup + &euro;49 / month</b> solo, or <b>&euro;99 one-off setup + &euro;79 / month</b> for a team of up to 5 staff &mdash; hosting set up and managed for you, included. Founding offer for the first 3 clients: <b>setup fee waived and &euro;29 / month for 3 months</b>, then &euro;49 / month.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span>Cancel any time &mdash; no lock-in</span></li>
         </ul>
         <div class="cta-row" style="display:flex;gap:10px;flex-wrap:wrap">
           <a class="btn btn-solid" href="/demo"><span>Try the live plumber demo</span><span class="arrow" aria-hidden="true">&rarr;</span></a>

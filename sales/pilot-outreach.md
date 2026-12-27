@@ -14,7 +14,7 @@ It's one dashboard for the boring front-desk jobs: drafting replies to your Goog
 
 I'm offering the first 2–3 local businesses a **free 14-day pilot**: I set everything up for you (price list, forms, booking page, review link, Gmail) and you only keep going if it actually saves you time. After that it's €99 setup + €49/month, but nothing is charged during the pilot.
 
-There's a 50-second video and a live plumber demo here: https://lilanhq.onrender.com
+There's a 50-second video and a live plumber demo here: https://www.lilanhq.dynv6.net
 
 Want me to set it up for you? Just reply to this email — it's all done over message, no calls needed.
 
@@ -26,13 +26,13 @@ lil4ndigital@gmail.com
 
 ## 2. WhatsApp / SMS (first message)
 
-Hi [First name], it's [Your name] from [area]. I built a small tool for local plumbers/electricians called LilanHQ — it drafts your review replies, catches website enquiries and missed calls, and builds quotes. I'm giving 2–3 local businesses a free 14-day pilot and setting it up for them. Can I send you a 50-second demo? https://lilanhq.onrender.com
+Hi [First name], it's [Your name] from [area]. I built a small tool for local plumbers/electricians called LilanHQ — it drafts your review replies, catches website enquiries and missed calls, and builds quotes. I'm giving 2–3 local businesses a free 14-day pilot and setting it up for them. Can I send you a 50-second demo? https://www.lilanhq.dynv6.net
 
 ---
 
 ## 3. Instagram / Facebook DM
 
-Hey! Love what you're doing at [Business Name]. I'm building LilanHQ — a simple dashboard for trades that writes your review replies, turns missed calls into text-backs and builds quotes. I'm looking for 2–3 local businesses to try it free for 14 days (I set it all up over message, no calls). 50s video + demo: https://lilanhq.onrender.com — interested?
+Hey! Love what you're doing at [Business Name]. I'm building LilanHQ — a simple dashboard for trades that writes your review replies, turns missed calls into text-backs and builds quotes. I'm looking for 2–3 local businesses to try it free for 14 days (I set it all up over message, no calls). 50s video + demo: https://www.lilanhq.dynv6.net — interested?
 
 ---
 
@@ -60,9 +60,9 @@ Then send the demo link by message. Never ring the business unless they ask you 
 
 ## 6. When they say yes — what to send
 
-1. The demo link: https://lilanhq.onrender.com/demo
-2. The one-page pilot agreement: https://lilanhq.onrender.com/pilot
-3. The privacy note: https://lilanhq.onrender.com/privacy
+1. The demo link: https://www.lilanhq.dynv6.net/demo
+2. The one-page pilot agreement: https://www.lilanhq.dynv6.net/pilot
+3. The privacy note: https://www.lilanhq.dynv6.net/privacy
 4. The 5 quick setup questions (see `pilot-onboarding.md`) — all answered by message.
 5. Their private workspace link + login (see `pilot-onboarding.md`).
 

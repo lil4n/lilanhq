@@ -1,6 +1,6 @@
 # LilanHQ — 5-minute demo script (in person or screen recording — no calls needed)
 
-Open https://lilanhq.onrender.com/demo (or your local `/demo`) on a big screen, or record your screen while you click through it and send the recording by WhatsApp. No phone call needed. Everything is the plumber demo workspace (Riverstone Plumbing & Heating).
+Open https://www.lilanhq.dynv6.net/demo (or your local `/demo`) on a big screen, or record your screen while you click through it and send the recording by WhatsApp. No phone call needed. Everything is the plumber demo workspace (Riverstone Plumbing & Heating).
 
 | Time | Tab | Say | Do |
 | --- | --- | --- | --- |

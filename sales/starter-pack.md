@@ -4,11 +4,11 @@ Copy one message, swap the `[brackets]`, personalise the first line and send by 
 Everything is set up by message — **no calls needed**.
 
 **Your links**
-- Free pilot application: `https://lilanhq.onrender.com/apply`
-- Live plumber demo: `https://lilanhq.onrender.com/demo`
-- Tennis coach demo: `https://lilanhq.onrender.com/demo?trade=tennis`
-- One-page proposal PDF: `https://lilanhq.onrender.com/lilanhq-pilot-proposal.pdf`
-- One-page flyer (printable, with QR): `https://lilanhq.onrender.com/lilanhq-pilot-flyer.pdf`
+- Free pilot application: `https://www.lilanhq.dynv6.net/apply`
+- Live plumber demo: `https://www.lilanhq.dynv6.net/demo`
+- Tennis coach demo: `https://www.lilanhq.dynv6.net/demo?trade=tennis`
+- One-page proposal PDF: `https://www.lilanhq.dynv6.net/lilanhq-pilot-proposal.pdf`
+- One-page flyer (printable, with QR): `https://www.lilanhq.dynv6.net/lilanhq-pilot-flyer.pdf`
 
 **Rules that keep you out of spam**
 - Send 8–10 a day max, one follow-up after 2–3 days, stop if they say no.
@@ -99,7 +99,7 @@ I built **LilanHQ** for coaches: replies to Google reviews and emails, a booking
 
 ## Follow-up (send once, 2–3 days later)
 
-Hi [Business name] — just checking you saw my message about the free LilanHQ pilot. No worries if it's not for you. If it helps, here's the 50-second demo: https://lilanhq.onrender.com/demo — if you'd like it set up for your business, just leave your name, business and WhatsApp/email here (3 boxes, 30 seconds): https://lilanhq.onrender.com/apply — I'll message you 5 quick questions and build it for you.
+Hi [Business name] — just checking you saw my message about the free LilanHQ pilot. No worries if it's not for you. If it helps, here's the 50-second demo: https://www.lilanhq.dynv6.net/demo — if you'd like it set up for your business, just leave your name, business and WhatsApp/email here (3 boxes, 30 seconds): https://www.lilanhq.dynv6.net/apply — I'll message you 5 quick questions and build it for you.
 
 ## Common replies (short answers)
 
